@@ -33,6 +33,11 @@ class TestTelemetryDecoder(unittest.TestCase):
         self.assertEqual(result["coolant_temp_c"]["unit"], "C")
         self.assertEqual(result["tank_pct"]["value"], 75.0)
 
+    def test_extended_profile(self):
+        extended_profile = load_profile("extended_profile.json")
+        readings = decode_frame("2D9664", extended_profile)
+        self.assertEqual(readings["demo_temperature"]["value"], 60)
+
 
 if __name__ == "__main__":
     unittest.main()

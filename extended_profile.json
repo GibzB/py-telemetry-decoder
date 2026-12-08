@@ -1,0 +1,27 @@
+{
+  "profile_name": "NextWork Fictional Extended Layout",
+  "frame_bytes": 3,
+  "signals": [
+    {
+      "name": "demo_speed",
+      "byte_index": 0,
+      "scale": 2,
+      "offset": 0,
+      "unit": "km/h"
+    },
+    {
+      "name": "demo_tank_level",
+      "byte_index": 1,
+      "scale": 0.5,
+      "offset": 0,
+      "unit": "%"
+    },
+    {
+      "name": "demo_temperature",
+      "byte_index": 2,
+      "scale": 1,
+      "offset": -40,
+      "unit": "°C"
+    }
+  ]
+}
