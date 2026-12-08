@@ -1,0 +1,20 @@
+{
+  "name": "vehicle_spec_template",
+  "expected_bytes": 2,
+  "signals": [
+    {
+      "name": "signal_a",
+      "byte_index": 0,
+      "scale": 1.0,
+      "offset": 0.0,
+      "unit": ""
+    },
+    {
+      "name": "signal_b",
+      "byte_index": 1,
+      "scale": 1.0,
+      "offset": 0.0,
+      "unit": ""
+    }
+  ]
+}
