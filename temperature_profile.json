@@ -1,0 +1,20 @@
+{
+  "name": "coolant_temperature_layout",
+  "expected_bytes": 2,
+  "signals": [
+    {
+      "name": "coolant_temp_c",
+      "byte_index": 0,
+      "scale": 1,
+      "offset": -40,
+      "unit": "C"
+    },
+    {
+      "name": "tank_pct",
+      "byte_index": 1,
+      "scale": 0.5,
+      "offset": 0,
+      "unit": "%"
+    }
+  ]
+}
