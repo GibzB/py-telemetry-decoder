@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: road-e
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: granian --interface asgi app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11
+      - key: ROADE_DATABASE_PATH
+        value: /data/road-e.db
+    disk:
+      name: road-e-data
+      mountPath: /data
+      sizeGB: 1

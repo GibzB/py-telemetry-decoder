@@ -1,0 +1,6 @@
+fastapi
+granian
+pydantic
+pydantic-settings
+polars
+aiosqlite
