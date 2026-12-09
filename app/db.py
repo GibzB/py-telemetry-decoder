@@ -1,13 +1,11 @@
 """SQLite database connection and schema management for BarabaraWatch v1."""
 
-import sqlite3
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
 
 import aiosqlite
 
 from app.config import get_settings
-
 
 # Schema definition
 SCHEMA_SQL = """
@@ -58,7 +56,9 @@ async def init_db(db_path: str | None = None) -> None:
 
 
 @asynccontextmanager
-async def get_db_connection(db_path: str | None = None) -> AsyncGenerator[aiosqlite.Connection, None]:
+async def get_db_connection(
+    db_path: str | None = None,
+) -> AsyncGenerator[aiosqlite.Connection, None]:
     """Get an async database connection as a context manager.
 
     Args:

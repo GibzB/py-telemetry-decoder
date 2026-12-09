@@ -56,21 +56,37 @@ def detect_bumps(
     df = pl.DataFrame(records)
 
     # Step 2 & 3: Vectorized magnitude calculations
-    df = df.with_columns([
-        # Acceleration magnitude: sqrt(x² + y² + z²)
-        ((pl.col("accel_x") ** 2 + pl.col("accel_y") ** 2 + pl.col("accel_z") ** 2) ** 0.5)
-        .alias("accel_mag"),
-        # Gyroscope magnitude: sqrt(alpha² + beta² + gamma²)
-        ((pl.col("gyro_alpha") ** 2 + pl.col("gyro_beta") ** 2 + pl.col("gyro_gamma") ** 2) ** 0.5)
-        .alias("gyro_mag"),
-        # Speed in km/h
-        (pl.col("speed_mps") * 3.6).alias("speed_kmh"),
-    ])
+    df = df.with_columns(
+        [
+            # Acceleration magnitude: sqrt(x² + y² + z²)
+            (
+                (
+                    pl.col("accel_x") ** 2
+                    + pl.col("accel_y") ** 2
+                    + pl.col("accel_z") ** 2
+                )
+                ** 0.5
+            ).alias("accel_mag"),
+            # Gyroscope magnitude: sqrt(alpha² + beta² + gamma²)
+            (
+                (
+                    pl.col("gyro_alpha") ** 2
+                    + pl.col("gyro_beta") ** 2
+                    + pl.col("gyro_gamma") ** 2
+                )
+                ** 0.5
+            ).alias("gyro_mag"),
+            # Speed in km/h
+            (pl.col("speed_mps") * 3.6).alias("speed_kmh"),
+        ]
+    )
 
     # Compute accel_delta: deviation from gravity baseline
-    df = df.with_columns([
-        (pl.col("accel_mag") - GRAVITY_BASELINE).abs().alias("accel_delta"),
-    ])
+    df = df.with_columns(
+        [
+            (pl.col("accel_mag") - GRAVITY_BASELINE).abs().alias("accel_delta"),
+        ]
+    )
 
     # Step 4: Speed gate - filter out samples where speed < threshold
     df = df.filter(pl.col("speed_kmh") >= settings.speed_gate_kmh)
@@ -79,16 +95,18 @@ def detect_bumps(
         return []
 
     # Step 5: Classify severity based on accel_delta thresholds
-    df = df.with_columns([
-        pl.when(pl.col("accel_delta") >= settings.bump_threshold_severe)
-        .then(pl.lit("severe"))
-        .when(pl.col("accel_delta") >= settings.bump_threshold_moderate)
-        .then(pl.lit("moderate"))
-        .when(pl.col("accel_delta") >= settings.bump_threshold_minor)
-        .then(pl.lit("minor"))
-        .otherwise(pl.lit(None))
-        .alias("severity"),
-    ])
+    df = df.with_columns(
+        [
+            pl.when(pl.col("accel_delta") >= settings.bump_threshold_severe)
+            .then(pl.lit("severe"))
+            .when(pl.col("accel_delta") >= settings.bump_threshold_moderate)
+            .then(pl.lit("moderate"))
+            .when(pl.col("accel_delta") >= settings.bump_threshold_minor)
+            .then(pl.lit("minor"))
+            .otherwise(pl.lit(None))
+            .alias("severity"),
+        ]
+    )
 
     # Step 6: Filter to only qualifying samples (minor or higher)
     df = df.filter(pl.col("severity").is_not_null())
@@ -102,14 +120,20 @@ def detect_bumps(
     # Create groups: assign a new group whenever the time gap exceeds the window
     window_ms = settings.deduplication_window_seconds * 1000
 
-    df = df.with_columns([
-        (pl.col("timestamp_ms").diff().fill_null(0) > window_ms).alias("is_new_group"),
-    ])
+    df = df.with_columns(
+        [
+            (pl.col("timestamp_ms").diff().fill_null(0) > window_ms).alias(
+                "is_new_group"
+            ),
+        ]
+    )
 
     # Cumulative sum of group markers creates group IDs
-    df = df.with_columns([
-        pl.col("is_new_group").cum_sum().alias("group_id"),
-    ])
+    df = df.with_columns(
+        [
+            pl.col("is_new_group").cum_sum().alias("group_id"),
+        ]
+    )
 
     # For each group, keep the sample with max accel_delta (the peak)
     df_deduped = df.sort("accel_delta", descending=True).group_by("group_id").first()

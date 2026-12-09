@@ -28,9 +28,7 @@ def decode_frame(hex_string, profile):
 
     expected_bytes = profile.get("expected_bytes")
     if expected_bytes is not None and len(payload) != expected_bytes:
-        raise ValueError(
-            f"Expected {expected_bytes} bytes, got {len(payload)} bytes."
-        )
+        raise ValueError(f"Expected {expected_bytes} bytes, got {len(payload)} bytes.")
 
     readings = {}
     for signal in profile["signals"]:
@@ -40,7 +38,11 @@ def decode_frame(hex_string, profile):
         offset = signal.get("offset", 0)
         unit = signal.get("unit", "")
 
-        if not isinstance(byte_index, int) or byte_index < 0 or byte_index >= len(payload):
+        if (
+            not isinstance(byte_index, int)
+            or byte_index < 0
+            or byte_index >= len(payload)
+        ):
             raise ValueError(f"Byte index {byte_index} out of range for '{name}'.")
 
         raw_value = payload[byte_index]

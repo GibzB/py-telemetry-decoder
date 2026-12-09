@@ -19,11 +19,12 @@ router = APIRouter(tags=["telemetry"])
 class BumpListResponse(BumpEvent):
     """Response model for bump list items."""
 
-    pass
 
 
 @router.post("/telemetry/batch", response_model=TelemetryBatchResponse)
-async def post_telemetry_batch(request: TelemetryBatchRequest) -> TelemetryBatchResponse:
+async def post_telemetry_batch(
+    request: TelemetryBatchRequest,
+) -> TelemetryBatchResponse:
     """Process a batch of sensor samples and detect road bumps.
 
     Args:

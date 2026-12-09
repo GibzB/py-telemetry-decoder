@@ -194,7 +194,9 @@ class TestTelemetryBatchEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["bumps_detected"] == 2, f"Expected 2 bumps, got {data['bumps_detected']}"
+        assert data["bumps_detected"] == 2, (
+            f"Expected 2 bumps, got {data['bumps_detected']}"
+        )
 
     async def test_invalid_batch_returns_422(self, client: AsyncClient):
         """Invalid batch payload should return 422 validation error."""
@@ -207,7 +209,9 @@ class TestTelemetryBatchEndpoint:
 
         assert response.status_code == 422
 
-    async def test_batch_with_negative_speed_fails_validation(self, client: AsyncClient):
+    async def test_batch_with_negative_speed_fails_validation(
+        self, client: AsyncClient
+    ):
         """Batch with negative speed should fail validation."""
         payload = {
             "session_id": "550e8400-e29b-41d4-a716-446655440005",

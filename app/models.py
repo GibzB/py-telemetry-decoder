@@ -30,9 +30,15 @@ class SensorSample(BaseModel):
     accel_x: float = Field(..., description="Acceleration X-axis (m/s²)")
     accel_y: float = Field(..., description="Acceleration Y-axis (m/s²)")
     accel_z: float = Field(..., description="Acceleration Z-axis (m/s²)")
-    gyro_alpha: float = Field(..., description="Gyroscope alpha - rotation around Z (deg/s)")
-    gyro_beta: float = Field(..., description="Gyroscope beta - rotation around X (deg/s)")
-    gyro_gamma: float = Field(..., description="Gyroscope gamma - rotation around Y (deg/s)")
+    gyro_alpha: float = Field(
+        ..., description="Gyroscope alpha - rotation around Z (deg/s)"
+    )
+    gyro_beta: float = Field(
+        ..., description="Gyroscope beta - rotation around X (deg/s)"
+    )
+    gyro_gamma: float = Field(
+        ..., description="Gyroscope gamma - rotation around Y (deg/s)"
+    )
 
 
 class TelemetryBatchRequest(BaseModel):
@@ -46,7 +52,9 @@ class TelemetryBatchRequest(BaseModel):
 
     session_id: str = Field(..., description="Unique session identifier (UUID)")
     device_label: str | None = Field(default=None, description="Optional device label")
-    samples: list[SensorSample] = Field(..., min_length=1, description="List of sensor samples")
+    samples: list[SensorSample] = Field(
+        ..., min_length=1, description="List of sensor samples"
+    )
 
 
 class BumpEvent(BaseModel):
@@ -66,14 +74,18 @@ class BumpEvent(BaseModel):
     id: int = Field(..., description="Database ID of the bump event")
     lat: float = Field(..., description="Latitude of the bump")
     lng: float = Field(..., description="Longitude of the bump")
-    speed_kmh: float | None = Field(default=None, description="Speed at detection time (km/h)")
+    speed_kmh: float | None = Field(
+        default=None, description="Speed at detection time (km/h)"
+    )
     peak_accel_delta: float | None = Field(
         default=None, description="Peak acceleration delta (m/s²)"
     )
     severity: Literal["minor", "moderate", "severe"] = Field(
         ..., description="Severity classification"
     )
-    source: Literal["auto_sensor", "manual"] = Field(..., description="Detection source")
+    source: Literal["auto_sensor", "manual"] = Field(
+        ..., description="Detection source"
+    )
     created_at: str = Field(..., description="ISO 8601 timestamp of event creation")
 
 
@@ -108,4 +120,6 @@ class ManualReportRequest(BaseModel):
     severity: Literal["minor", "moderate", "severe"] = Field(
         ..., description="Severity classification"
     )
-    notes: str | None = Field(default=None, description="Optional notes about the issue")
+    notes: str | None = Field(
+        default=None, description="Optional notes about the issue"
+    )

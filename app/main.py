@@ -8,9 +8,9 @@ This module sets up:
 - Root redirect to the PWA frontend
 """
 
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import AsyncGenerator
 
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse

@@ -65,7 +65,9 @@ class Settings(BaseSettings):
 SeverityLevel = Literal["minor", "moderate", "severe"]
 
 
-def classify_severity(accel_delta: float, settings: Settings | None = None) -> SeverityLevel | None:
+def classify_severity(
+    accel_delta: float, settings: Settings | None = None
+) -> SeverityLevel | None:
     """Classify bump severity based on acceleration delta.
 
     Args:
