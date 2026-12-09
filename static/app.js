@@ -127,12 +127,10 @@
             zoomControl: true
         });
         
-        // Use Stadia Maps tiles (free tier, app-friendly)
-        // Alternative: Sign up at https://stadiamaps.com for API key
-        // For demo without key, use CartoDB Positron (free, no key required)
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-            subdomains: 'abcd',
+        // Use OpenStreetMap France tiles - free, no API key required
+        // More permissive than main OSM servers
+        L.tileLayer('https://osm.fr/hot/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
             maxZoom: 19
         }).addTo(state.map);
         
