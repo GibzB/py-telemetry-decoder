@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a1a2e">
+    
+    <!-- PWA Meta Tags -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Road-E">
+    
+    <title>Road-E - Kenya Road Tracker</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+          crossorigin=""/>
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- App Styles -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Live Telemetry Bar -->
+    <header class="telemetry-bar">
+        <div class="telemetry-left">
+            <button id="trackingBtn" class="tracking-btn" aria-label="Start or stop tracking">
+                <span class="btn-icon">▶</span>
+                <span class="btn-text">Start</span>
+            </button>
+            <div class="status-indicators">
+                <div id="gpsStatus" class="status-item">
+                    <span class="status-dot gps-inactive"></span>
+                    <span class="status-label">GPS</span>
+                </div>
+            </div>
+        </div>
+        <div class="telemetry-center">
+            <div class="speed-display">
+                <span id="speedValue">0</span>
+                <span class="speed-unit">km/h</span>
+            </div>
+        </div>
+        <div class="telemetry-right">
+            <div class="bump-counter">
+                <span class="bump-icon">⚠</span>
+                <span id="bumpCount">0</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Interactive Map -->
+    <main class="map-container">
+        <div id="map" role="application" aria-label="Map showing road bumps and potholes"></div>
+    </main>
+
+    <!-- Quick Manual Report Drawer -->
+    <aside class="report-drawer" id="reportDrawer">
+        <button class="drawer-toggle" id="drawerToggle" aria-expanded="false" aria-controls="reportForm">
+            <span class="toggle-icon">▲</span>
+            <span>Report Pothole</span>
+        </button>
+        <form id="reportForm" class="report-form" aria-hidden="true">
+            <fieldset class="severity-selector">
+                <legend>Severity</legend>
+                <div class="severity-options">
+                    <label class="severity-option minor">
+                        <input type="radio" name="severity" value="minor" checked>
+                        <span class="severity-label">Minor</span>
+                    </label>
+                    <label class="severity-option moderate">
+                        <input type="radio" name="severity" value="moderate">
+                        <span class="severity-label">Moderate</span>
+                    </label>
+                    <label class="severity-option severe">
+                        <input type="radio" name="severity" value="severe">
+                        <span class="severity-label">Severe</span>
+                    </label>
+                </div>
+            </fieldset>
+            <div class="notes-field">
+                <label for="reportNotes">Notes (optional)</label>
+                <textarea id="reportNotes" name="notes" placeholder="Describe the road condition..." rows="2"></textarea>
+            </div>
+            <button type="submit" class="drop-pin-btn">
+                <span class="pin-icon">📍</span>
+                Drop Pin Here
+            </button>
+        </form>
+    </aside>
+
+    <!-- Permission Request Modal (iOS) -->
+    <div id="permissionModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden>
+        <div class="modal-content">
+            <h2 id="modalTitle">Enable Motion Sensors</h2>
+            <p>iOS requires permission to access motion sensors for bump detection.</p>
+            <button id="grantPermissionBtn" class="grant-btn">Grant Permission</button>
+            <button id="cancelPermissionBtn" class="cancel-btn">Cancel</button>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+            crossorigin=""></script>
+    
+    <!-- App Script -->
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 [project]
-name = "barabarawatch"
+name = "road-e"
 version = "0.1.0"
-description = "BarabaraWatch - Road condition tracking system"
+description = "Road-E - Kenya road condition tracking system"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

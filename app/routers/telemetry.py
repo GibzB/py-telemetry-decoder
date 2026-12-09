@@ -1,4 +1,4 @@
-"""Telemetry API router for BarabaraWatch v1.
+"""Telemetry API router for Road-E.
 
 Endpoints:
 - POST /api/v1/telemetry/batch: Receive sensor batch, detect bumps, store events

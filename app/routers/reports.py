@@ -1,4 +1,4 @@
-"""Manual reports API router for BarabaraWatch v1.
+"""Manual reports API router for Road-E.
 
 Endpoints:
 - POST /api/v1/reports: Create a manual bump/road condition report

@@ -1,4 +1,4 @@
-"""Pydantic v2 schemas for BarabaraWatch v1 API."""
+"""Pydantic v2 schemas for Road-E API."""
 
 from __future__ import annotations
 

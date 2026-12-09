@@ -1,4 +1,4 @@
-"""Configuration and thresholds for BarabaraWatch v1."""
+"""Configuration and thresholds for Road-E."""
 
 from typing import Literal
 
@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     """Environment-tunable settings for bump detection and app configuration."""
 
     model_config = SettingsConfigDict(
-        env_prefix="BARABARA_",
+        env_prefix="ROADE_",
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
@@ -50,7 +50,7 @@ class Settings(BaseSettings):
 
     # Database configuration
     database_path: str = Field(
-        default="barabarawatch.db",
+        default="road-e.db",
         description="Path to SQLite database file",
     )
 

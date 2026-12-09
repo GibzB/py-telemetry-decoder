@@ -1,4 +1,4 @@
-"""FastAPI endpoint tests for BarabaraWatch v1 API."""
+"""FastAPI endpoint tests for Road-E API."""
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -15,7 +15,7 @@ async def setup_test_db(tmp_path, monkeypatch):
     reset_settings()
 
     # Create a temporary database path
-    test_db_path = str(tmp_path / "test_barabarawatch.db")
+    test_db_path = str(tmp_path / "test_road-e.db")
 
     # Override the database path in settings
     settings = get_settings()

@@ -1,0 +1,511 @@
+/* ============================================
+   Road-E - Mobile-First PWA Styles
+   ============================================ */
+
+/* CSS Variables */
+:root {
+    --color-bg-dark: #1a1a2e;
+    --color-bg-card: #16213e;
+    --color-accent: #0f3460;
+    --color-highlight: #e94560;
+    --color-text: #eaeaea;
+    --color-text-muted: #a0a0a0;
+    
+    /* Severity Colors */
+    --color-minor: #f1c40f;
+    --color-moderate: #e67e22;
+    --color-severe: #e74c3c;
+    
+    /* Spacing */
+    --space-xs: 0.25rem;
+    --space-sm: 0.5rem;
+    --space-md: 1rem;
+    --space-lg: 1.5rem;
+    --space-xl: 2rem;
+    
+    /* Font sizes */
+    --font-sm: 0.875rem;
+    --font-md: 1rem;
+    --font-lg: 1.25rem;
+    --font-xl: 1.5rem;
+    --font-2xl: 2rem;
+    
+    /* Border radius */
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-full: 9999px;
+}
+
+/* Reset */
+*, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html, body {
+    height: 100%;
+    overflow: hidden;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+    background-color: var(--color-bg-dark);
+    color: var(--color-text);
+    display: flex;
+    flex-direction: column;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* ============================================
+   Live Telemetry Bar
+   ============================================ */
+.telemetry-bar {
+    background: var(--color-bg-card);
+    padding: var(--space-sm) var(--space-md);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 60px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    position: relative;
+    z-index: 100;
+}
+
+.telemetry-left,
+.telemetry-right {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+.telemetry-center {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+}
+
+/* Tracking Button */
+.tracking-btn {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    background: var(--color-accent);
+    color: var(--color-text);
+    border: none;
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-full);
+    font-size: var(--font-md);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.1s;
+    min-width: 90px;
+}
+
+.tracking-btn:active {
+    transform: scale(0.95);
+}
+
+.tracking-btn.active {
+    background: var(--color-highlight);
+}
+
+.tracking-btn.active .btn-icon {
+    display: none;
+}
+
+.tracking-btn.active .btn-icon-stop {
+    display: inline;
+}
+
+.tracking-btn .btn-icon-stop {
+    display: none;
+}
+
+.btn-icon {
+    font-size: var(--font-sm);
+}
+
+/* GPS Status */
+.status-indicators {
+    display: flex;
+    gap: var(--space-sm);
+}
+
+.status-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    font-size: var(--font-sm);
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--color-text-muted);
+}
+
+.status-dot.gps-inactive {
+    background: var(--color-text-muted);
+}
+
+.status-dot.gps-active {
+    background: #2ecc71;
+    animation: pulse 2s infinite;
+}
+
+.status-dot.gps-error {
+    background: var(--color-severe);
+}
+
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+/* Speed Display */
+.speed-display {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-xs);
+}
+
+#speedValue {
+    font-size: var(--font-2xl);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.speed-unit {
+    font-size: var(--font-sm);
+    color: var(--color-text-muted);
+}
+
+/* Bump Counter */
+.bump-counter {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    background: var(--color-accent);
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--radius-md);
+    font-size: var(--font-lg);
+    font-weight: 600;
+}
+
+.bump-icon {
+    font-size: var(--font-md);
+}
+
+/* ============================================
+   Map Container
+   ============================================ */
+.map-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+}
+
+#map {
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+}
+
+/* Leaflet custom marker styles */
+.bump-marker {
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.8);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.bump-marker.minor {
+    background: var(--color-minor);
+}
+
+.bump-marker.moderate {
+    background: var(--color-moderate);
+}
+
+.bump-marker.severe {
+    background: var(--color-severe);
+}
+
+/* ============================================
+   Report Drawer
+   ============================================ */
+.report-drawer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--color-bg-card);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.3);
+    z-index: 200;
+    transform: translateY(calc(100% - 48px));
+    transition: transform 0.3s ease;
+}
+
+.report-drawer.open {
+    transform: translateY(0);
+}
+
+.drawer-toggle {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--color-text);
+    padding: var(--space-sm) var(--space-md);
+    font-size: var(--font-md);
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
+    border-bottom: 1px solid var(--color-accent);
+}
+
+.toggle-icon {
+    transition: transform 0.3s;
+}
+
+.report-drawer.open .toggle-icon {
+    transform: rotate(180deg);
+}
+
+.report-form {
+    padding: var(--space-md);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+}
+
+.report-form[aria-hidden="true"] {
+    display: none;
+}
+
+/* Severity Selector */
+.severity-selector {
+    border: none;
+}
+
+.severity-selector legend {
+    font-size: var(--font-sm);
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-sm);
+}
+
+.severity-options {
+    display: flex;
+    gap: var(--space-sm);
+}
+
+.severity-option {
+    flex: 1;
+    cursor: pointer;
+}
+
+.severity-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.severity-label {
+    display: block;
+    text-align: center;
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-md);
+    font-size: var(--font-sm);
+    font-weight: 600;
+    background: var(--color-accent);
+    color: var(--color-text);
+    transition: background-color 0.2s, transform 0.1s;
+}
+
+.severity-option input:checked + .severity-label {
+    transform: scale(1.02);
+}
+
+.severity-option.minor input:checked + .severity-label {
+    background: var(--color-minor);
+    color: #1a1a2e;
+}
+
+.severity-option.moderate input:checked + .severity-label {
+    background: var(--color-moderate);
+    color: #1a1a2e;
+}
+
+.severity-option.severe input:checked + .severity-label {
+    background: var(--color-severe);
+    color: #fff;
+}
+
+/* Notes Field */
+.notes-field label {
+    display: block;
+    font-size: var(--font-sm);
+    color: var(--color-text-muted);
+    margin-bottom: var(--space-xs);
+}
+
+.notes-field textarea {
+    width: 100%;
+    background: var(--color-accent);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: var(--radius-md);
+    padding: var(--space-sm);
+    color: var(--color-text);
+    font-size: var(--font-md);
+    font-family: inherit;
+    resize: none;
+}
+
+.notes-field textarea:focus {
+    outline: none;
+    border-color: var(--color-highlight);
+}
+
+.notes-field textarea::placeholder {
+    color: var(--color-text-muted);
+}
+
+/* Drop Pin Button */
+.drop-pin-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
+    background: var(--color-highlight);
+    color: var(--color-text);
+    border: none;
+    padding: var(--space-md);
+    border-radius: var(--radius-md);
+    font-size: var(--font-md);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.1s;
+}
+
+.drop-pin-btn:active {
+    transform: scale(0.98);
+}
+
+.drop-pin-btn:disabled {
+    background: var(--color-text-muted);
+    cursor: not-allowed;
+}
+
+.pin-icon {
+    font-size: var(--font-lg);
+}
+
+/* ============================================
+   Permission Modal
+   ============================================ */
+.modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.7);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: var(--space-lg);
+}
+
+.modal[hidden] {
+    display: none;
+}
+
+.modal-content {
+    background: var(--color-bg-card);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    max-width: 320px;
+    text-align: center;
+}
+
+.modal-content h2 {
+    margin-bottom: var(--space-sm);
+    font-size: var(--font-lg);
+}
+
+.modal-content p {
+    color: var(--color-text-muted);
+    font-size: var(--font-sm);
+    margin-bottom: var(--space-lg);
+}
+
+.grant-btn {
+    width: 100%;
+    background: var(--color-highlight);
+    color: var(--color-text);
+    border: none;
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-md);
+    font-size: var(--font-md);
+    font-weight: 600;
+    cursor: pointer;
+    margin-bottom: var(--space-sm);
+}
+
+.cancel-btn {
+    width: 100%;
+    background: transparent;
+    color: var(--color-text-muted);
+    border: 1px solid var(--color-text-muted);
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-md);
+    font-size: var(--font-md);
+    cursor: pointer;
+}
+
+/* ============================================
+   Responsive Adjustments
+   ============================================ */
+@media (min-width: 768px) {
+    .telemetry-bar {
+        padding: var(--space-md) var(--space-lg);
+    }
+    
+    .tracking-btn {
+        min-width: 120px;
+    }
+    
+    #speedValue {
+        font-size: 3rem;
+    }
+    
+    .report-drawer {
+        max-width: 400px;
+        left: 50%;
+        transform: translateX(-50%) translateY(calc(100% - 48px));
+    }
+    
+    .report-drawer.open {
+        transform: translateX(-50%) translateY(0);
+    }
+}
+
+/* ============================================
+   Utility Classes
+   ============================================ */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}

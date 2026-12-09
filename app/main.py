@@ -1,4 +1,4 @@
-"""FastAPI application entry point for BarabaraWatch v1.
+"""FastAPI application entry point for Road-E.
 
 This module sets up:
 - Lifespan context manager for database initialization
@@ -36,7 +36,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 # Create FastAPI app with lifespan
 app = FastAPI(
-    title="BarabaraWatch",
+    title="Road-E",
     description="Kenya Road & Pothole Telemetry API",
     version="0.1.0",
     lifespan=lifespan,

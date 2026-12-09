@@ -1,0 +1,632 @@
+/**
+ * Road-E - Mobile PWA Application
+ * 
+ * Handles:
+ * - DeviceMotionEvent with iOS permission handling
+ * - Geolocation tracking
+ * - Sensor batching and transmission
+ * - Screen Wake Lock
+ * - Leaflet map integration
+ * - Manual report submission
+ * 
+ * HTTPS Requirement:
+ * Mobile browsers (iOS Safari, Android Chrome) block DeviceMotionEvent
+ * and Geolocation over plain HTTP on non-localhost addresses.
+ * 
+ * Local Testing Options:
+ * 1. Run on http://localhost:8000 (sensors work on same device)
+ * 2. Use cloudflared tunnel: `cloudflared tunnel --url http://localhost:8000`
+ * 3. Use mkcert for local Wi-Fi HTTPS
+ */
+
+(function() {
+    'use strict';
+    
+    // ============================================
+    // Configuration
+    // ============================================
+    const CONFIG = {
+        API_BASE: '/api/v1',
+        BATCH_INTERVAL_MS: 2000,
+        MAX_BATCH_SIZE: 60,
+        DEFAULT_MAP_CENTER: [-1.2921, 36.8219], // Nairobi
+        DEFAULT_ZOOM: 15,
+        SEVERITY_COLORS: {
+            minor: '#f1c40f',
+            moderate: '#e67e22',
+            severe: '#e74c3c'
+        }
+    };
+    
+    // ============================================
+    // Application State
+    // ============================================
+    const state = {
+        isTracking: false,
+        sessionId: null,
+        wakeLock: null,
+        watchPositionId: null,
+        
+        // Current GPS fix
+        gps: {
+            lat: null,
+            lng: null,
+            speed: null,    // m/s
+            accuracy: null
+        },
+        
+        // Sensor sample buffer
+        sampleBuffer: [],
+        
+        // Bump count
+        bumpCount: 0,
+        
+        // Motion permission state (iOS)
+        motionPermission: 'unknown', // 'unknown', 'granted', 'denied'
+        
+        // Map and markers
+        map: null,
+        markers: [],
+        userMarker: null
+    };
+    
+    // ============================================
+    // DOM Elements
+    // ============================================
+    const elements = {
+        trackingBtn: document.getElementById('trackingBtn'),
+        gpsStatus: document.getElementById('gpsStatus'),
+        speedValue: document.getElementById('speedValue'),
+        bumpCount: document.getElementById('bumpCount'),
+        reportDrawer: document.getElementById('reportDrawer'),
+        drawerToggle: document.getElementById('drawerToggle'),
+        reportForm: document.getElementById('reportForm'),
+        reportNotes: document.getElementById('reportNotes'),
+        permissionModal: document.getElementById('permissionModal'),
+        grantPermissionBtn: document.getElementById('grantPermissionBtn'),
+        cancelPermissionBtn: document.getElementById('cancelPermissionBtn')
+    };
+    
+    // ============================================
+    // Initialization
+    // ============================================
+    async function init() {
+        initMap();
+        setupEventListeners();
+        await loadExistingBumps();
+        
+        // Check if motion sensors require permission (iOS 13+)
+        if (typeof DeviceMotionEvent.requestPermission === 'function') {
+            state.motionPermission = 'pending';
+        } else {
+            state.motionPermission = 'granted';
+        }
+    }
+    
+    // ============================================
+    // Leaflet Map Setup
+    // ============================================
+    function initMap() {
+        state.map = L.map('map', {
+            center: CONFIG.DEFAULT_MAP_CENTER,
+            zoom: CONFIG.DEFAULT_ZOOM,
+            zoomControl: true
+        });
+        
+        // Add OpenStreetMap tiles
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            maxZoom: 19
+        }).addTo(state.map);
+        
+        // Create user location marker
+        const userIcon = L.divIcon({
+            className: 'user-marker',
+            html: '<div class="user-dot"></div>',
+            iconSize: [20, 20],
+            iconAnchor: [10, 10]
+        });
+        
+        state.userMarker = L.marker(CONFIG.DEFAULT_MAP_CENTER, {
+            icon: userIcon,
+            opacity: 0
+        }).addTo(state.map);
+    }
+    
+    // ============================================
+    // Load Existing Bumps from API
+    // ============================================
+    async function loadExistingBumps() {
+        try {
+            const response = await fetch(`${CONFIG.API_BASE}/bumps?limit=500`);
+            if (!response.ok) {
+                console.warn('Failed to load existing bumps:', response.status);
+                return;
+            }
+            
+            const bumps = await response.json();
+            
+            bumps.forEach(bump => {
+                addBumpMarker(bump);
+            });
+            
+            console.log(`Loaded ${bumps.length} existing bumps`);
+        } catch (error) {
+            console.error('Error loading bumps:', error);
+        }
+    }
+    
+    // ============================================
+    // Add Bump Marker to Map
+    // ============================================
+    function addBumpMarker(bump) {
+        const color = CONFIG.SEVERITY_COLORS[bump.severity] || CONFIG.SEVERITY_COLORS.minor;
+        
+        // Create circle marker
+        const marker = L.circleMarker([bump.lat, bump.lng], {
+            radius: 8,
+            fillColor: color,
+            color: 'rgba(255, 255, 255, 0.8)',
+            weight: 2,
+            opacity: 1,
+            fillOpacity: 0.8
+        });
+        
+        // Add popup with details
+        const popupContent = `
+            <div class="bump-popup">
+                <strong>${bump.severity.toUpperCase()}</strong><br>
+                Speed: ${bump.speed_kmh ? bump.speed_kmh.toFixed(1) : 'N/A'} km/h<br>
+                ${bump.notes ? `Notes: ${bump.notes}` : ''}
+            </div>
+        `;
+        marker.bindPopup(popupContent);
+        
+        marker.addTo(state.map);
+        state.markers.push(marker);
+    }
+    
+    // ============================================
+    // Event Listeners
+    // ============================================
+    function setupEventListeners() {
+        // Tracking button
+        elements.trackingBtn.addEventListener('click', handleTrackingToggle);
+        
+        // Report drawer toggle
+        elements.drawerToggle.addEventListener('click', toggleReportDrawer);
+        
+        // Report form submission
+        elements.reportForm.addEventListener('submit', handleReportSubmit);
+        
+        // Permission modal buttons
+        elements.grantPermissionBtn.addEventListener('click', requestMotionPermission);
+        elements.cancelPermissionBtn.addEventListener('click', () => {
+            elements.permissionModal.hidden = true;
+        });
+    }
+    
+    // ============================================
+    // Tracking Toggle
+    // ============================================
+    async function handleTrackingToggle() {
+        if (state.isTracking) {
+            stopTracking();
+        } else {
+            await startTracking();
+        }
+    }
+    
+    // ============================================
+    // Start Tracking
+    // ============================================
+    async function startTracking() {
+        // Check iOS motion permission first
+        if (state.motionPermission === 'pending') {
+            elements.permissionModal.hidden = false;
+            return;
+        }
+        
+        if (state.motionPermission === 'denied') {
+            alert('Motion sensor permission was denied. Please enable it in your browser settings.');
+            return;
+        }
+        
+        state.isTracking = true;
+        state.sessionId = crypto.randomUUID();
+        state.sampleBuffer = [];
+        state.bumpCount = 0;
+        elements.bumpCount.textContent = '0';
+        
+        // Update UI
+        updateTrackingButton(true);
+        
+        // Request screen wake lock
+        await requestWakeLock();
+        
+        // Start GPS tracking
+        startGeolocation();
+        
+        // Start motion sensor listening
+        startMotionSensors();
+        
+        // Start batch interval
+        state.batchInterval = setInterval(flushBuffer, CONFIG.BATCH_INTERVAL_MS);
+        
+        // Register session with server
+        try {
+            await fetch(`${CONFIG.API_BASE}/telemetry/batch`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    session_id: state.sessionId,
+                    device_label: navigator.userAgent.match(/\(([^)]+)\)/)?.[1] || 'Unknown Device',
+                    samples: []
+                })
+            });
+        } catch (error) {
+            console.error('Failed to register session:', error);
+        }
+        
+        console.log('Tracking started, session:', state.sessionId);
+    }
+    
+    // ============================================
+    // Stop Tracking
+    // ============================================
+    function stopTracking() {
+        state.isTracking = false;
+        
+        // Update UI
+        updateTrackingButton(false);
+        
+        // Release wake lock
+        releaseWakeLock();
+        
+        // Stop GPS
+        if (state.watchPositionId !== null) {
+            navigator.geolocation.clearWatch(state.watchPositionId);
+            state.watchPositionId = null;
+        }
+        
+        // Stop motion sensors
+        stopMotionSensors();
+        
+        // Clear batch interval
+        if (state.batchInterval) {
+            clearInterval(state.batchInterval);
+            state.batchInterval = null;
+        }
+        
+        // Flush remaining samples
+        if (state.sampleBuffer.length > 0) {
+            flushBuffer();
+        }
+        
+        // Reset GPS status
+        updateGpsStatus('inactive');
+        
+        console.log('Tracking stopped');
+    }
+    
+    // ============================================
+    // Update Tracking Button UI
+    // ============================================
+    function updateTrackingButton(isActive) {
+        const btn = elements.trackingBtn;
+        
+        if (isActive) {
+            btn.classList.add('active');
+            btn.querySelector('.btn-icon').textContent = '⏹';
+            btn.querySelector('.btn-text').textContent = 'Stop';
+        } else {
+            btn.classList.remove('active');
+            btn.querySelector('.btn-icon').textContent = '▶';
+            btn.querySelector('.btn-text').textContent = 'Start';
+        }
+    }
+    
+    // ============================================
+    // iOS Motion Permission Request
+    // ============================================
+    async function requestMotionPermission() {
+        elements.permissionModal.hidden = true;
+        
+        try {
+            const permission = await DeviceMotionEvent.requestPermission();
+            
+            if (permission === 'granted') {
+                state.motionPermission = 'granted';
+                // Now start tracking
+                await startTracking();
+            } else {
+                state.motionPermission = 'denied';
+                alert('Motion sensor permission denied. Bump detection will not work.');
+            }
+        } catch (error) {
+            console.error('Error requesting motion permission:', error);
+            state.motionPermission = 'denied';
+            alert('Failed to request motion permission: ' + error.message);
+        }
+    }
+    
+    // ============================================
+    // Screen Wake Lock
+    // ============================================
+    async function requestWakeLock() {
+        if ('wakeLock' in navigator) {
+            try {
+                state.wakeLock = await navigator.wakeLock.request('screen');
+                console.log('Wake lock acquired');
+                
+                // Re-acquire on visibility change
+                document.addEventListener('visibilitychange', handleVisibilityChange);
+            } catch (error) {
+                console.warn('Wake lock failed:', error);
+            }
+        }
+    }
+    
+    function releaseWakeLock() {
+        if (state.wakeLock) {
+            state.wakeLock.release();
+            state.wakeLock = null;
+            document.removeEventListener('visibilitychange', handleVisibilityChange);
+            console.log('Wake lock released');
+        }
+    }
+    
+    async function handleVisibilityChange() {
+        if (document.visibilityState === 'visible' && state.isTracking) {
+            try {
+                state.wakeLock = await navigator.wakeLock.request('screen');
+            } catch (error) {
+                console.warn('Failed to re-acquire wake lock:', error);
+            }
+        }
+    }
+    
+    // ============================================
+    // Geolocation
+    // ============================================
+    function startGeolocation() {
+        if (!navigator.geolocation) {
+            console.warn('Geolocation not supported');
+            updateGpsStatus('error');
+            return;
+        }
+        
+        updateGpsStatus('pending');
+        
+        state.watchPositionId = navigator.geolocation.watchPosition(
+            handleGeolocationSuccess,
+            handleGeolocationError,
+            {
+                enableHighAccuracy: true,
+                maximumAge: 1000,
+                timeout: 10000
+            }
+        );
+    }
+    
+    function handleGeolocationSuccess(position) {
+        const { latitude, longitude, speed, accuracy } = position.coords;
+        
+        state.gps.lat = latitude;
+        state.gps.lng = longitude;
+        state.gps.speed = speed; // m/s
+        state.gps.accuracy = accuracy;
+        
+        // Update UI
+        updateGpsStatus('active');
+        
+        // Update speed display (convert m/s to km/h)
+        const speedKmh = speed !== null ? speed * 3.6 : 0;
+        elements.speedValue.textContent = Math.round(speedKmh);
+        
+        // Update user marker
+        state.userMarker.setLatLng([latitude, longitude]);
+        state.userMarker.setOpacity(1);
+        
+        // Center map on first GPS fix
+        if (!state.map.initialCentered) {
+            state.map.setView([latitude, longitude], CONFIG.DEFAULT_ZOOM);
+            state.map.initialCentered = true;
+        }
+    }
+    
+    function handleGeolocationError(error) {
+        console.error('Geolocation error:', error);
+        updateGpsStatus('error');
+    }
+    
+    function updateGpsStatus(status) {
+        const statusDot = elements.gpsStatus.querySelector('.status-dot');
+        
+        statusDot.classList.remove('gps-inactive', 'gps-active', 'gps-error');
+        
+        switch (status) {
+            case 'active':
+                statusDot.classList.add('gps-active');
+                break;
+            case 'error':
+                statusDot.classList.add('gps-error');
+                break;
+            default:
+                statusDot.classList.add('gps-inactive');
+        }
+    }
+    
+    // ============================================
+    // Motion Sensors
+    // ============================================
+    let motionHandler = null;
+    
+    function startMotionSensors() {
+        motionHandler = handleDeviceMotion;
+        window.addEventListener('devicemotion', motionHandler);
+    }
+    
+    function stopMotionSensors() {
+        if (motionHandler) {
+            window.removeEventListener('devicemotion', motionHandler);
+            motionHandler = null;
+        }
+    }
+    
+    function handleDeviceMotion(event) {
+        if (!state.isTracking) return;
+        
+        const { accelerationIncludingGravity, rotationRate } = event;
+        
+        if (!accelerationIncludingGravity) return;
+        
+        const sample = {
+            timestamp_ms: Date.now(),
+            lat: state.gps.lat,
+            lng: state.gps.lng,
+            speed_mps: state.gps.speed,
+            accel_x: accelerationIncludingGravity.x,
+            accel_y: accelerationIncludingGravity.y,
+            accel_z: accelerationIncludingGravity.z,
+            gyro_alpha: rotationRate?.alpha || 0,
+            gyro_beta: rotationRate?.beta || 0,
+            gyro_gamma: rotationRate?.gamma || 0
+        };
+        
+        state.sampleBuffer.push(sample);
+        
+        // Flush if buffer is full
+        if (state.sampleBuffer.length >= CONFIG.MAX_BATCH_SIZE) {
+            flushBuffer();
+        }
+    }
+    
+    // ============================================
+    // Buffer Flush & API Transmission
+    // ============================================
+    async function flushBuffer() {
+        if (state.sampleBuffer.length === 0) return;
+        
+        const samples = [...state.sampleBuffer];
+        state.sampleBuffer = [];
+        
+        try {
+            const response = await fetch(`${CONFIG.API_BASE}/telemetry/batch`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    session_id: state.sessionId,
+                    device_label: null,
+                    samples: samples
+                })
+            });
+            
+            if (!response.ok) {
+                console.error('Batch upload failed:', response.status);
+                // Re-queue samples on failure
+                state.sampleBuffer.unshift(...samples);
+                return;
+            }
+            
+            const result = await response.json();
+            
+            // Update bump count and add new markers
+            if (result.bumps_detected > 0) {
+                state.bumpCount += result.bumps_detected;
+                elements.bumpCount.textContent = state.bumpCount;
+                
+                result.events.forEach(bump => {
+                    addBumpMarker(bump);
+                });
+            }
+            
+            console.log(`Uploaded ${samples.length} samples, ${result.bumps_detected} bumps detected`);
+            
+        } catch (error) {
+            console.error('Error flushing buffer:', error);
+            // Re-queue samples on error
+            state.sampleBuffer.unshift(...samples);
+        }
+    }
+    
+    // ============================================
+    // Report Drawer
+    // ============================================
+    function toggleReportDrawer() {
+        const isOpen = elements.reportDrawer.classList.toggle('open');
+        elements.drawerToggle.setAttribute('aria-expanded', isOpen);
+        elements.reportForm.setAttribute('aria-hidden', !isOpen);
+    }
+    
+    // ============================================
+    // Manual Report Submission
+    // ============================================
+    async function handleReportSubmit(event) {
+        event.preventDefault();
+        
+        // Get current GPS position
+        if (state.gps.lat === null || state.gps.lng === null) {
+            alert('GPS position not available. Please wait for GPS lock.');
+            return;
+        }
+        
+        const formData = new FormData(event.target);
+        const severity = formData.get('severity');
+        const notes = formData.get('notes')?.trim() || null;
+        
+        const report = {
+            lat: state.gps.lat,
+            lng: state.gps.lng,
+            severity: severity,
+            notes: notes
+        };
+        
+        try {
+            const response = await fetch(`${CONFIG.API_BASE}/reports`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(report)
+            });
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            
+            const result = await response.json();
+            
+            // Add marker to map
+            addBumpMarker({
+                lat: report.lat,
+                lng: report.lng,
+                severity: report.severity,
+                notes: report.notes,
+                speed_kmh: null
+            });
+            
+            // Clear form
+            elements.reportNotes.value = '';
+            
+            // Close drawer
+            elements.reportDrawer.classList.remove('open');
+            elements.drawerToggle.setAttribute('aria-expanded', 'false');
+            elements.reportForm.setAttribute('aria-hidden', 'true');
+            
+            console.log('Manual report submitted:', result);
+            
+        } catch (error) {
+            console.error('Report submission failed:', error);
+            alert('Failed to submit report. Please try again.');
+        }
+    }
+    
+    // ============================================
+    // Initialize on DOM Ready
+    // ============================================
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+    
+})();

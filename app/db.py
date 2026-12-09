@@ -1,4 +1,4 @@
-"""SQLite database connection and schema management for BarabaraWatch v1."""
+"""SQLite database connection and schema management for Road-E."""
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager

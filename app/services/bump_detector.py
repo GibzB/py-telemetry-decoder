@@ -1,4 +1,4 @@
-"""Polars-based bump detection pipeline for BarabaraWatch v1.
+"""Polars-based bump detection pipeline for Road-E.
 
 This module implements a vectorized signal processing pipeline to detect
 road bumps from accelerometer and gyroscope telemetry data.
