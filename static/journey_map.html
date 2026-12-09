@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Road-E Journey Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { margin: 0; font-family: system-ui, sans-serif; }
+        #map { height: 70vh; width: 100%; }
+        .info-panel { padding: 20px; background: #1a1a2e; color: #fff; }
+        .info-panel h2 { margin: 0 0 10px 0; }
+        .legend { display: flex; gap: 20px; margin-top: 10px; }
+        .legend-item { display: flex; align-items: center; gap: 5px; }
+        .legend-dot { width: 12px; height: 12px; border-radius: 50%; }
+        .minor { background: #f1c40f; }
+        .moderate { background: #e67e22; }
+        .severe { background: #e74c3c; }
+        .manual { border: 2px solid #fff; }
+        .leaflet-popup-content { font-size: 12px; }
+        .stop-marker { background: #3498db; border: 2px solid #fff; border-radius: 50%; }
+    </style>
+</head>
+<body>
+    <div class="info-panel">
+        <h2>Road-E Journey Analysis - 9 Dec 2025</h2>
+        <p>34 auto-detected bumps | 3 manual reports | 9 clusters identified</p>
+        <div class="legend">
+            <div class="legend-item"><div class="legend-dot minor"></div> Minor</div>
+            <div class="legend-item"><div class="legend-dot moderate"></div> Moderate</div>
+            <div class="legend-item"><div class="legend-dot severe"></div> Severe</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#3498db"></div> Stop/Gap</div>
+        </div>
+    </div>
+    <div id="map"></div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const bumps = [
+            {"id":37,"lat":-1.1676328258977848,"lng":36.824748504722024,"speed_kmh":8.18426820761243,"peak_accel_delta":3.089533034784978,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:53:37.706373+00:00"},
+            {"id":36,"lat":-1.1707269965253493,"lng":36.82621738458632,"speed_kmh":11.310698654468757,"peak_accel_delta":5.720546666030639,"severity":"moderate","source":"auto_sensor","created_at":"2026-12-09T14:52:27.827350+00:00"},
+            {"id":35,"lat":-1.1751273131835505,"lng":36.82943076809232,"speed_kmh":24.428751347316606,"peak_accel_delta":5.773868814379507,"severity":"moderate","source":"auto_sensor","created_at":"2026-12-09T14:50:43.424183+00:00"},
+            {"id":34,"lat":-1.1752504232405347,"lng":36.829839291776665,"speed_kmh":24.829470070409904,"peak_accel_delta":3.9903697891464844,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:50:34.914827+00:00"},
+            {"id":33,"lat":-1.175336911817226,"lng":36.830235444449315,"speed_kmh":31.305220040056255,"peak_accel_delta":3.3503245337624836,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:50:28.658617+00:00"},
+            {"id":32,"lat":-1.1754566542010698,"lng":36.8307600545305,"speed_kmh":36.56282299503178,"peak_accel_delta":4.815665252170235,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:50:22.608620+00:00"},
+            {"id":31,"lat":-1.1754929450363207,"lng":36.83093844166186,"speed_kmh":35.89864847024278,"peak_accel_delta":5.758704208972527,"severity":"moderate","source":"auto_sensor","created_at":"2026-12-09T14:50:20.421336+00:00"},
+            {"id":30,"lat":-1.1756486140193172,"lng":36.83179701537225,"speed_kmh":31.432943173645715,"peak_accel_delta":3.6255266958250374,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:50:10.268777+00:00"},
+            {"id":29,"lat":-1.1756570268326605,"lng":36.83187669239631,"speed_kmh":30.74049953768456,"peak_accel_delta":3.46656476156293,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:50:09.343399+00:00"},
+            {"id":28,"lat":-1.1755929088516028,"lng":36.8322565566855,"speed_kmh":18.479390726622917,"peak_accel_delta":3.3317130203819616,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:50:02.215430+00:00"},
+            {"id":27,"lat":-1.1750628893321449,"lng":36.834297834722264,"speed_kmh":19.098789549608224,"peak_accel_delta":5.903285585755137,"severity":"moderate","source":"auto_sensor","created_at":"2026-12-09T14:49:21.216396+00:00"},
+            {"id":26,"lat":-1.1750628893321449,"lng":36.834297834722264,"speed_kmh":19.098789549608224,"peak_accel_delta":3.361589057123437,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:49:20.076267+00:00"},
+            {"id":25,"lat":-1.1780503214837,"lng":36.83713082429555,"speed_kmh":18.278683660804575,"peak_accel_delta":3.0780932964221224,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:48:32.888545+00:00"},
+            {"id":24,"lat":-1.1780503214837,"lng":36.83713082429555,"speed_kmh":18.278683660804575,"peak_accel_delta":6.2598098439790855,"severity":"moderate","source":"auto_sensor","created_at":"2026-12-09T14:48:31.837285+00:00"},
+            {"id":23,"lat":-1.1919143446857334,"lng":36.839885339627905,"speed_kmh":25.973260384850875,"peak_accel_delta":5.285214411401607,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:45:16.910344+00:00"},
+            {"id":22,"lat":-1.2031024599604812,"lng":36.833459209031226,"speed_kmh":27.653307342872594,"peak_accel_delta":3.461041265158972,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:28:04.531449+00:00"},
+            {"id":21,"lat":-1.2196949427858044,"lng":36.835563712830414,"speed_kmh":16.507054404640304,"peak_accel_delta":4.2784805561949355,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:19:54.844134+00:00"},
+            {"id":20,"lat":-1.2196949427858044,"lng":36.835563712830414,"speed_kmh":16.507054404640304,"peak_accel_delta":4.215213816645253,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:19:53.845608+00:00"},
+            {"id":19,"lat":-1.2367933300806089,"lng":36.843851915726084,"speed_kmh":34.78142493021467,"peak_accel_delta":6.160739242844093,"severity":"moderate","source":"auto_sensor","created_at":"2026-12-09T14:14:23.467793+00:00"},
+            {"id":18,"lat":-1.2367933300806089,"lng":36.843851915726084,"speed_kmh":34.78142493021467,"peak_accel_delta":3.5745261315050296,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:14:22.577871+00:00"},
+            {"id":17,"lat":-1.2369686355717655,"lng":36.843869791645204,"speed_kmh":35.960620878388326,"peak_accel_delta":5.849764030001545,"severity":"moderate","source":"auto_sensor","created_at":"2026-12-09T14:14:20.925105+00:00"},
+            {"id":16,"lat":-1.2369686355717655,"lng":36.843869791645204,"speed_kmh":35.960620878388326,"peak_accel_delta":6.209564175617446,"severity":"moderate","source":"auto_sensor","created_at":"2026-12-09T14:14:19.824970+00:00"},
+            {"id":15,"lat":-1.2376436431849176,"lng":36.84394895856556,"speed_kmh":33.9384730046063,"peak_accel_delta":4.10833656683571,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:14:13.619446+00:00"},
+            {"id":14,"lat":-1.238930557762696,"lng":36.84409618465922,"speed_kmh":16.461540620383893,"peak_accel_delta":3.407613592522152,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:13:37.258844+00:00"},
+            {"id":13,"lat":-1.2491283605145005,"lng":36.847171130726686,"speed_kmh":30.18863728553862,"peak_accel_delta":3.385517973042109,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:11:32.197368+00:00"},
+            {"id":12,"lat":-1.2491283605145005,"lng":36.847171130726686,"speed_kmh":30.18863728553862,"peak_accel_delta":4.086841269162629,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:11:30.161951+00:00"},
+            {"id":11,"lat":-1.2576074979782252,"lng":36.84481446183951,"speed_kmh":6.622262048721063,"peak_accel_delta":5.930180647039741,"severity":"moderate","source":"auto_sensor","created_at":"2026-12-09T14:05:24.197887+00:00"},
+            {"id":10,"lat":-1.2575868748465457,"lng":36.84481360932766,"speed_kmh":7.410331535339004,"peak_accel_delta":4.668147581629718,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:05:23.545727+00:00"},
+            {"id":9,"lat":-1.2575679356624565,"lng":36.84482348933356,"speed_kmh":9.78840723037639,"peak_accel_delta":6.651841019850503,"severity":"moderate","source":"auto_sensor","created_at":"2026-12-09T14:05:23.463000+00:00"},
+            {"id":8,"lat":-1.257562041916328,"lng":36.84482748291345,"speed_kmh":9.788407230376391,"peak_accel_delta":3.287098200168339,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:05:20.618546+00:00"},
+            {"id":7,"lat":-1.257583295469604,"lng":36.84478998012098,"speed_kmh":12.882612991333009,"peak_accel_delta":4.202793165318932,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:05:11.894226+00:00"},
+            {"id":6,"lat":-1.257583295469604,"lng":36.84478998012098,"speed_kmh":12.882612991333009,"peak_accel_delta":4.414608707998918,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:05:11.880600+00:00"},
+            {"id":5,"lat":-1.2575534948107263,"lng":36.84484661447949,"speed_kmh":7.946421432495117,"peak_accel_delta":3.8603680639302826,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:05:11.819094+00:00"},
+            {"id":4,"lat":-1.2575819330566143,"lng":36.844818522832256,"speed_kmh":17.224650192260743,"peak_accel_delta":5.1987807190382735,"severity":"minor","source":"auto_sensor","created_at":"2026-12-09T14:05:11.703400+00:00"},
+            {"id":3,"lat":-1.2164701211900226,"lng":36.82147532701493,"speed_kmh":null,"peak_accel_delta":null,"severity":"moderate","source":"manual","created_at":"2026-12-09T10:34:34.860139+00:00"},
+            {"id":2,"lat":-1.2313288746261097,"lng":36.84239119291306,"speed_kmh":null,"peak_accel_delta":null,"severity":"severe","source":"manual","created_at":"2026-12-09T10:32:19.262774+00:00"},
+            {"id":1,"lat":-1.2576038585454088,"lng":36.84429362795621,"speed_kmh":null,"peak_accel_delta":null,"severity":"severe","source":"manual","created_at":"2026-12-09T09:54:02.643866+00:00"}
+        ];
+
+        // Stops/gaps
+        const stops = [
+            { lat: -1.2576, lng: 36.8448, time: "14:05-14:11", duration: "6.1 min", label: "Stop 1" },
+            { lat: -1.2031, lng: 36.8335, time: "14:28-14:45", duration: "17.2 min", label: "Market Stop?" },
+            { lat: -1.2368, lng: 36.8439, time: "14:14-14:20", duration: "5.5 min", label: "Stop 2" }
+        ];
+
+        const map = L.map('map').setView([-1.22, 36.835], 12);
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>',
+            subdomains: 'abcd',
+            maxZoom: 19
+        }).addTo(map);
+
+        const colors = {
+            minor: '#f1c40f',
+            moderate: '#e67e22',
+            severe: '#e74c3c'
+        };
+
+        // Draw journey path
+        const autoBumps = bumps.filter(b => b.source === 'auto_sensor').sort((a, b) => a.id - b.id);
+        const pathCoords = autoBumps.map(b => [b.lat, b.lng]);
+        L.polyline(pathCoords, { color: '#4a9eff', weight: 3, opacity: 0.7 }).addTo(map);
+
+        // Add bump markers
+        bumps.forEach(bump => {
+            const color = colors[bump.severity];
+            const isManual = bump.source === 'manual';
+            
+            const marker = L.circleMarker([bump.lat, bump.lng], {
+                radius: isManual ? 12 : 8,
+                fillColor: color,
+                color: isManual ? '#fff' : 'rgba(255,255,255,0.8)',
+                weight: isManual ? 3 : 2,
+                opacity: 1,
+                fillOpacity: 0.85
+            });
+
+            const time = bump.created_at.split('T')[1].substring(0, 8);
+            let popup = `<b>${bump.severity.toUpperCase()}</b><br>`;
+            popup += `Time: ${time}<br>`;
+            if (bump.speed_kmh) popup += `Speed: ${bump.speed_kmh.toFixed(1)} km/h<br>`;
+            if (bump.peak_accel_delta) popup += `Accel: ${bump.peak_accel_delta.toFixed(2)} m/s²<br>`;
+            popup += `Source: ${bump.source}`;
+            
+            marker.bindPopup(popup);
+            marker.addTo(map);
+        });
+
+        // Add stop markers
+        stops.forEach(stop => {
+            const marker = L.marker([stop.lat, stop.lng], {
+                icon: L.divIcon({
+                    className: 'stop-marker',
+                    html: `<div style="background:#3498db;color:#fff;padding:4px 8px;border-radius:4px;font-size:11px;white-space:nowrap;">${stop.label}<br>${stop.duration}</div>`,
+                    iconSize: [80, 40],
+                    iconAnchor: [40, 40]
+                })
+            });
+            marker.bindPopup(`<b>${stop.label}</b><br>Time: ${stop.time}<br>Duration: ${stop.duration}`);
+            marker.addTo(map);
+        });
+    </script>
+</body>
+</html>
