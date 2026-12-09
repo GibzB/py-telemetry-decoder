@@ -105,7 +105,13 @@
         
         // Check if motion sensors require permission (iOS 13+)
         if (typeof DeviceMotionEvent.requestPermission === 'function') {
-            state.motionPermission = 'pending';
+            // Check if we already have permission stored
+            const storedPermission = localStorage.getItem('motionPermission');
+            if (storedPermission === 'granted') {
+                state.motionPermission = 'granted';
+            } else {
+                state.motionPermission = 'pending';
+            }
         } else {
             state.motionPermission = 'granted';
         }
@@ -355,10 +361,13 @@
             
             if (permission === 'granted') {
                 state.motionPermission = 'granted';
+                // Remember permission for future visits
+                localStorage.setItem('motionPermission', 'granted');
                 // Now start tracking
                 await startTracking();
             } else {
                 state.motionPermission = 'denied';
+                localStorage.setItem('motionPermission', 'denied');
                 alert('Motion sensor permission denied. Bump detection will not work.');
             }
         } catch (error) {
