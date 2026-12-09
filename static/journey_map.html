@@ -84,8 +84,9 @@
 
         const map = L.map('map').setView([-1.22, 36.835], 12);
 
-        L.tileLayer('https://osm.fr/hot/{z}/{x}/{y}.png', {
-            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', {
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+            subdomains: 'abc',
             maxZoom: 19
         }).addTo(map);
 

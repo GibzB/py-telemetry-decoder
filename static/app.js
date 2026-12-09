@@ -127,10 +127,10 @@
             zoomControl: true
         });
         
-        // Use OpenStreetMap France tiles - free, no API key required
-        // More permissive than main OSM servers
-        L.tileLayer('https://osm.fr/hot/{z}/{x}/{y}.png', {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        // Use CyclOSM tiles - free, no API key, reliable
+        L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+            subdomains: 'abc',
             maxZoom: 19
         }).addTo(state.map);
         
