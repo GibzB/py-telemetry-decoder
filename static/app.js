@@ -67,7 +67,13 @@
         // Map and markers
         map: null,
         markers: [],
-        userMarker: null
+        userMarker: null,
+        
+        // Map picker mode
+        isPickerMode: false,
+        pickerMarker: null,
+        pickerLat: null,
+        pickerLng: null
     };
     
     // ============================================
@@ -84,7 +90,9 @@
         reportNotes: document.getElementById('reportNotes'),
         permissionModal: document.getElementById('permissionModal'),
         grantPermissionBtn: document.getElementById('grantPermissionBtn'),
-        cancelPermissionBtn: document.getElementById('cancelPermissionBtn')
+        cancelPermissionBtn: document.getElementById('cancelPermissionBtn'),
+        pickerModeBtn: document.getElementById('pickerModeBtn'),
+        pickerCancelBtn: document.getElementById('pickerCancelBtn')
     };
     
     // ============================================
@@ -204,6 +212,16 @@
         elements.cancelPermissionBtn.addEventListener('click', () => {
             elements.permissionModal.hidden = true;
         });
+        
+        // Map picker mode button
+        if (elements.pickerModeBtn) {
+            elements.pickerModeBtn.addEventListener('click', togglePickerMode);
+        }
+        
+        // Picker cancel button
+        if (elements.pickerCancelBtn) {
+            elements.pickerCancelBtn.addEventListener('click', cancelPickerMode);
+        }
     }
     
     // ============================================
@@ -560,24 +578,153 @@
     }
     
     // ============================================
-    // Manual Report Submission
+    // Map Picker Mode
+    // ============================================
+    function togglePickerMode() {
+        if (state.isPickerMode) {
+            cancelPickerMode();
+        } else {
+            enterPickerMode();
+        }
+    }
+    
+    function enterPickerMode() {
+        state.isPickerMode = true;
+        
+        // Update UI
+        if (elements.pickerModeBtn) {
+            elements.pickerModeBtn.classList.add('active');
+            elements.pickerModeBtn.querySelector('.btn-text').textContent = 'Cancel';
+        }
+        
+        // Change cursor
+        document.getElementById('map').style.cursor = 'crosshair';
+        
+        // Add map click listener
+        state.map.on('click', handleMapClick);
+        
+        // Show instruction
+        showToast('Tap on the map to place a marker');
+    }
+    
+    function cancelPickerMode() {
+        state.isPickerMode = false;
+        state.pickerLat = null;
+        state.pickerLng = null;
+        
+        // Remove picker marker
+        if (state.pickerMarker) {
+            state.map.removeLayer(state.pickerMarker);
+            state.pickerMarker = null;
+        }
+        
+        // Update UI
+        if (elements.pickerModeBtn) {
+            elements.pickerModeBtn.classList.remove('active');
+            elements.pickerModeBtn.querySelector('.btn-text').textContent = 'Drop Pin';
+        }
+        
+        // Reset cursor
+        document.getElementById('map').style.cursor = '';
+        
+        // Remove map click listener
+        state.map.off('click', handleMapClick);
+    }
+    
+    function handleMapClick(event) {
+        const { lat, lng } = event.latlng;
+        
+        state.pickerLat = lat;
+        state.pickerLng = lng;
+        
+        // Remove existing picker marker
+        if (state.pickerMarker) {
+            state.map.removeLayer(state.pickerMarker);
+        }
+        
+        // Create picker marker
+        const pickerIcon = L.divIcon({
+            className: 'picker-marker',
+            html: '<div class="picker-pin"></div>',
+            iconSize: [30, 42],
+            iconAnchor: [15, 42]
+        });
+        
+        state.pickerMarker = L.marker([lat, lng], {
+            icon: pickerIcon,
+            draggable: true
+        }).addTo(state.map);
+        
+        // Update position on drag
+        state.pickerMarker.on('dragend', function(e) {
+            const pos = e.target.getLatLng();
+            state.pickerLat = pos.lat;
+            state.pickerLng = pos.lng;
+        });
+        
+        // Update location info
+        document.getElementById('reportLocationInfo').textContent = '📌 Pinned location (drag to adjust)';
+        
+        // Open report drawer
+        elements.reportDrawer.classList.add('open');
+        elements.drawerToggle.setAttribute('aria-expanded', 'true');
+        elements.reportForm.setAttribute('aria-hidden', 'false');
+        
+        // Exit picker mode but keep marker
+        state.isPickerMode = false;
+        if (elements.pickerModeBtn) {
+            elements.pickerModeBtn.classList.remove('active');
+            elements.pickerModeBtn.querySelector('.btn-text').textContent = 'Drop Pin';
+        }
+        document.getElementById('map').style.cursor = '';
+        state.map.off('click', handleMapClick);
+        
+        showToast('Marker placed! Select severity and submit.');
+    }
+    
+    function showToast(message) {
+        // Remove existing toast
+        const existing = document.querySelector('.toast');
+        if (existing) existing.remove();
+        
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.classList.add('fade-out');
+            setTimeout(() => toast.remove(), 300);
+        }, 2500);
+    }
+    
+    // ============================================
+    // Manual Report Submission (updated for picker)
     // ============================================
     async function handleReportSubmit(event) {
         event.preventDefault();
-        
-        // Get current GPS position
-        if (state.gps.lat === null || state.gps.lng === null) {
-            alert('GPS position not available. Please wait for GPS lock.');
-            return;
-        }
         
         const formData = new FormData(event.target);
         const severity = formData.get('severity');
         const notes = formData.get('notes')?.trim() || null;
         
+        // Use picker location if available, otherwise use GPS
+        let lat, lng;
+        
+        if (state.pickerLat !== null && state.pickerLng !== null) {
+            lat = state.pickerLat;
+            lng = state.pickerLng;
+        } else if (state.gps.lat !== null && state.gps.lng !== null) {
+            lat = state.gps.lat;
+            lng = state.gps.lng;
+        } else {
+            alert('GPS position not available. Please wait for GPS lock or use "Drop Pin" to select a location on the map.');
+            return;
+        }
+        
         const report = {
-            lat: state.gps.lat,
-            lng: state.gps.lng,
+            lat: lat,
+            lng: lng,
             severity: severity,
             notes: notes
         };
@@ -604,6 +751,17 @@
                 speed_kmh: null
             });
             
+            // Remove picker marker if exists
+            if (state.pickerMarker) {
+                state.map.removeLayer(state.pickerMarker);
+                state.pickerMarker = null;
+            }
+            state.pickerLat = null;
+            state.pickerLng = null;
+            
+            // Reset location info
+            document.getElementById('reportLocationInfo').textContent = '📍 Current GPS location';
+            
             // Clear form
             elements.reportNotes.value = '';
             
@@ -613,6 +771,7 @@
             elements.reportForm.setAttribute('aria-hidden', 'true');
             
             console.log('Manual report submitted:', result);
+            showToast('Report submitted!');
             
         } catch (error) {
             console.error('Report submission failed:', error);

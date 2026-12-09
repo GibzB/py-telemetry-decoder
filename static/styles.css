@@ -407,6 +407,145 @@ body {
     font-size: var(--font-lg);
 }
 
+/* Report Mode Info */
+.report-mode-info {
+    font-size: var(--font-sm);
+    color: var(--color-text-muted);
+    text-align: center;
+    padding: var(--space-xs);
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: var(--radius-sm);
+}
+
+/* Report Actions */
+.report-actions {
+    display: flex;
+    gap: var(--space-sm);
+}
+
+.picker-mode-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
+    background: var(--color-accent);
+    color: var(--color-text);
+    border: 2px solid var(--color-highlight);
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-md);
+    font-size: var(--font-sm);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.1s;
+}
+
+.picker-mode-btn.active {
+    background: var(--color-highlight);
+}
+
+.picker-mode-btn:active {
+    transform: scale(0.98);
+}
+
+.submit-report-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
+    background: var(--color-highlight);
+    color: var(--color-text);
+    border: none;
+    padding: var(--space-sm) var(--space-md);
+    border-radius: var(--radius-md);
+    font-size: var(--font-sm);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.1s;
+}
+
+.submit-report-btn:active {
+    transform: scale(0.98);
+}
+
+/* Picker Marker */
+.picker-marker {
+    background: transparent;
+}
+
+.picker-pin {
+    width: 30px;
+    height: 42px;
+    position: relative;
+}
+
+.picker-pin::before {
+    content: '';
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    background: var(--color-highlight);
+    border: 3px solid #fff;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    top: 0;
+    left: 3px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.picker-pin::after {
+    content: '';
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: #fff;
+    border-radius: 50%;
+    top: 8px;
+    left: 11px;
+}
+
+/* Toast Notification */
+.toast {
+    position: fixed;
+    bottom: 120px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0, 0, 0, 0.85);
+    color: #fff;
+    padding: var(--space-sm) var(--space-lg);
+    border-radius: var(--radius-lg);
+    font-size: var(--font-sm);
+    z-index: 1100;
+    animation: toast-in 0.3s ease;
+}
+
+.toast.fade-out {
+    animation: toast-out 0.3s ease forwards;
+}
+
+@keyframes toast-in {
+    from {
+        opacity: 0;
+        transform: translateX(-50%) translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+}
+
+@keyframes toast-out {
+    from {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+    }
+    to {
+        opacity: 0;
+        transform: translateX(-50%) translateY(-20px);
+    }
+}
+
 /* ============================================
    Permission Modal
    ============================================ */

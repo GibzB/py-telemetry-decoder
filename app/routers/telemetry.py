@@ -20,7 +20,6 @@ class BumpListResponse(BumpEvent):
     """Response model for bump list items."""
 
 
-
 @router.post("/telemetry/batch", response_model=TelemetryBatchResponse)
 async def post_telemetry_batch(
     request: TelemetryBatchRequest,

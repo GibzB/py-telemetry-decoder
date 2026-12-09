@@ -65,6 +65,9 @@
             <span>Report Pothole</span>
         </button>
         <form id="reportForm" class="report-form" aria-hidden="true">
+            <div class="report-mode-info">
+                <span id="reportLocationInfo">📍 Current GPS location</span>
+            </div>
             <fieldset class="severity-selector">
                 <legend>Severity</legend>
                 <div class="severity-options">
@@ -86,10 +89,16 @@
                 <label for="reportNotes">Notes (optional)</label>
                 <textarea id="reportNotes" name="notes" placeholder="Describe the road condition..." rows="2"></textarea>
             </div>
-            <button type="submit" class="drop-pin-btn">
-                <span class="pin-icon">📍</span>
-                Drop Pin Here
-            </button>
+            <div class="report-actions">
+                <button type="button" id="pickerModeBtn" class="picker-mode-btn">
+                    <span class="pin-icon">📌</span>
+                    <span class="btn-text">Drop Pin</span>
+                </button>
+                <button type="submit" class="submit-report-btn">
+                    <span class="submit-icon">✓</span>
+                    Submit
+                </button>
+            </div>
         </form>
     </aside>
 
