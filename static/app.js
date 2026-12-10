@@ -359,24 +359,36 @@
     // ============================================
     window.validateBump = async function(bumpId, isReal) {
         const statusEl = document.getElementById(`status-${bumpId}`);
+        
+        // Find marker index
+        const markerIndex = state.markers.findIndex((m) => {
+            const popup = m.getPopup();
+            return popup && popup.getContent().includes(`popup-${bumpId}`);
+        });
+        const marker = markerIndex !== -1 ? state.markers[markerIndex] : null;
+        
+        // Close popup before potential removal
+        if (marker) {
+            marker.closePopup();
+        }
+        
+        // If false positive, remove marker immediately
+        if (!isReal && marker) {
+            marker.remove();
+            state.markers.splice(markerIndex, 1);
+            console.log(`Bump ${bumpId} removed as false positive`);
+            return;
+        }
+        
+        // If confirmed real, update style
+        if (isReal && marker) {
+            marker.setStyle({ color: '#2ecc71', weight: 3 });
+        }
+        
         if (statusEl) {
             statusEl.innerHTML = isReal 
                 ? '<span class="status-confirmed">✓ Confirmed as real</span>'
                 : '<span class="status-rejected">✗ Marked as false positive</span>';
-        }
-        
-        // Update marker style
-        const marker = state.markers.find((m, i) => {
-            const popup = m.getPopup();
-            return popup && popup.getContent().includes(`popup-${bumpId}`);
-        });
-        
-        if (marker) {
-            if (isReal) {
-                marker.setStyle({ color: '#2ecc71', weight: 3 });
-            } else {
-                marker.setStyle({ color: '#e74c3c', weight: 3, fillOpacity: 0.4 });
-            }
         }
         
         // Disable validation buttons
