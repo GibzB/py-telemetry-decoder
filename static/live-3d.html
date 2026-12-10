@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a1a2e">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Road-E 3D Live View</title>
+    
+    <!-- Mapbox GL JS -->
+    <script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
+    <link href="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css" rel="stylesheet" />
+    
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { 
+            font-family: system-ui, -apple-system, sans-serif; 
+            background: #1a1a2e; 
+            color: #fff;
+            overflow: hidden;
+        }
+        
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+            background: linear-gradient(to bottom, rgba(26, 26, 46, 0.95), rgba(26, 26, 46, 0.7));
+            padding: 10px 15px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .header h1 {
+            font-size: 16px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .stats-row {
+            display: flex;
+            gap: 15px;
+            font-size: 13px;
+        }
+        
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .stat-value {
+            font-weight: bold;
+            color: #4a9eff;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100vh;
+        }
+        
+        .config-panel {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: #16213e;
+            padding: 30px;
+            border-radius: 16px;
+            z-index: 2000;
+            max-width: 400px;
+            width: 90%;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+        }
+        
+        .config-panel h2 {
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        
+        .config-panel p {
+            font-size: 13px;
+            color: #aaa;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+        
+        .config-panel input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #0f3460;
+            border-radius: 8px;
+            background: #0f3460;
+            color: #fff;
+            font-size: 14px;
+            margin-bottom: 15px;
+        }
+        
+        .config-panel input:focus {
+            outline: none;
+            border-color: #4a9eff;
+        }
+        
+        .btn-row {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        
+        .btn-primary {
+            background: #4a9eff;
+            color: #fff;
+        }
+        
+        .btn-secondary {
+            background: #0f3460;
+            color: #fff;
+        }
+        
+        .live-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            background: #2ecc71;
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+        
+        .mapboxgl-popup-content {
+            background: #16213e;
+            color: #fff;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+        
+        .mapboxgl-popup-tip { border-top-color: #16213e; }
+        
+        .popup-content strong { color: #4a9eff; }
+        
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .control-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: none;
+            background: #16213e;
+            color: #fff;
+            font-size: 20px;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        
+        .control-btn:hover {
+            background: #0f3460;
+        }
+        
+        .control-btn.active {
+            background: #4a9eff;
+        }
+        
+        .legend {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(22, 33, 62, 0.9);
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            z-index: 1000;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 5px;
+        }
+        
+        .legend-item:last-child { margin-bottom: 0; }
+        
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+        
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <!-- Config Panel (shown if no token) -->
+    <div class="config-panel" id="configPanel">
+        <h2>🗺️ Road-E 3D Setup</h2>
+        <p>Enter your Mapbox public token to enable 3D terrain and buildings. 
+        Get a free token at <a href="https://account.mapbox.com/access-tokens/" target="_blank" style="color:#4a9eff">mapbox.com</a></p>
+        <input type="text" id="mapboxToken" placeholder="pk.eyJ1Ijoi..." />
+        <div class="btn-row">
+            <button class="btn btn-secondary" onclick="useFallback()">Use 2D Map</button>
+            <button class="btn btn-primary" onclick="initMapbox()">Start 3D View</button>
+        </div>
+    </div>
+    
+    <!-- Header -->
+    <div class="header hidden" id="header">
+        <h1>
+            <span>🛣️ Road-E Live</span>
+            <div class="live-indicator">
+                <div class="live-dot"></div>
+                <span style="font-size:12px;color:#2ecc71">LIVE</span>
+            </div>
+        </h1>
+        <div class="stats-row">
+            <div class="stat">
+                <span>Bumps:</span>
+                <span class="stat-value" id="bumpCount">0</span>
+            </div>
+            <div class="stat">
+                <span>Latitude:</span>
+                <span class="stat-value" id="latValue">--</span>
+            </div>
+            <div class="stat">
+                <span>Longitude:</span>
+                <span class="stat-value" id="lngValue">--</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Map Container -->
+    <div id="map"></div>
+    
+    <!-- Controls -->
+    <div class="controls hidden" id="controls">
+        <button class="control-btn" onclick="toggle3D()" id="btn3d" title="Toggle 3D">🏔️</button>
+        <button class="control-btn" onclick="centerOnUser()" title="My Location">📍</button>
+        <button class="control-btn" onclick="togglePitch()" title="Change View">🔄</button>
+    </div>
+    
+    <!-- Legend -->
+    <div class="legend hidden" id="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#f1c40f"></div> Minor</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#e67e22"></div> Moderate</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#e74c3c"></div> Severe</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#4a9eff"></div> Your Location</div>
+    </div>
+    
+    <script>
+        let map = null;
+        let userMarker = null;
+        let bumpMarkers = [];
+        let is3D = true;
+        let lastBumpId = 0;
+        const API_BASE = '/api/v1';
+        const NAIROBI = [36.8219, -1.2921]; // [lng, lat] for Mapbox
+        
+        const severityColors = {
+            minor: '#f1c40f',
+            moderate: '#e67e22',
+            severe: '#e74c3c'
+        };
+        
+        function initMapbox() {
+            const token = document.getElementById('mapboxToken').value.trim();
+            if (!token) {
+                alert('Please enter your Mapbox token');
+                return;
+            }
+            
+            localStorage.setItem('mapbox_token', token);
+            createMap(token);
+        }
+        
+        function useFallback() {
+            document.getElementById('configPanel').classList.add('hidden');
+            document.getElementById('header').classList.remove('hidden');
+            document.getElementById('controls').classList.remove('hidden');
+            document.getElementById('legend').classList.remove('hidden');
+            
+            // Fallback message
+            document.getElementById('map').innerHTML = `
+                <div style="display:flex;align-items:center;justify-content:center;height:100%;flex-direction:column;text-align:center;padding:20px;">
+                    <h2 style="margin-bottom:20px;">3D View Requires Mapbox</h2>
+                    <p style="color:#aaa;margin-bottom:20px;">Use the main app for the full tracking experience:</p>
+                    <a href="/" style="background:#4a9eff;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;">Open Road-E App</a>
+                </div>
+            `;
+        }
+        
+        async function createMap(token) {
+            mapboxgl.accessToken = token;
+            
+            map = new mapboxgl.Map({
+                container: 'map',
+                style: 'mapbox://styles/mapbox/navigation-night-v1',
+                center: NAIROBI,
+                zoom: 14,
+                pitch: 60,
+                bearing: -20
+            });
+            
+            map.addControl(new mapboxgl.NavigationControl(), 'top-left');
+            map.addControl(new mapboxgl.GeolocateControl({
+                positionOptions: { enableHighAccuracy: true },
+                trackUserLocation: true,
+                showUserHeading: true
+            }), 'top-left');
+            
+            // Add 3D buildings when map loads
+            map.on('load', () => {
+                // Add 3D buildings layer
+                const layers = map.getStyle().layers;
+                const labelLayerId = layers.find(
+                    (layer) => layer.type === 'symbol' && layer.layout['text-field']
+                )?.id;
+                
+                map.addLayer(
+                    {
+                        'id': '3d-buildings',
+                        'source': 'composite',
+                        'source-layer': 'building',
+                        'filter': ['==', 'extrude', 'true'],
+                        'type': 'fill-extrusion',
+                        'minzoom': 15,
+                        'paint': {
+                            'fill-extrusion-color': '#aaa',
+                            'fill-extrusion-height': [
+                                'interpolate',
+                                ['linear'],
+                                ['zoom'],
+                                15, 0,
+                                15.05, ['get', 'height']
+                            ],
+                            'fill-extrusion-base': [
+                                'interpolate',
+                                ['linear'],
+                                ['zoom'],
+                                15, 0,
+                                15.05, ['get', 'min_height']
+                            ],
+                            'fill-extrusion-opacity': 0.6
+                        }
+                    },
+                    labelLayerId
+                );
+                
+                // Load existing bumps
+                loadBumps();
+                
+                // Start live updates
+                setInterval(loadBumps, 3000);
+                
+                // Track user location
+                trackLocation();
+            });
+            
+            // Show UI
+            document.getElementById('configPanel').classList.add('hidden');
+            document.getElementById('header').classList.remove('hidden');
+            document.getElementById('controls').classList.remove('hidden');
+            document.getElementById('legend').classList.remove('hidden');
+        }
+        
+        async function loadBumps() {
+            try {
+                const response = await fetch(`${API_BASE}/bumps?limit=500`);
+                const bumps = await response.json();
+                
+                // Find new bumps
+                const newBumps = bumps.filter(b => b.id > lastBumpId);
+                
+                if (newBumps.length > 0 || bumpMarkers.length === 0) {
+                    // Clear existing markers
+                    bumpMarkers.forEach(m => m.remove());
+                    bumpMarkers = [];
+                    
+                    // Add all bumps
+                    bumps.forEach(bump => {
+                        addBumpMarker(bump);
+                        if (bump.id > lastBumpId) lastBumpId = bump.id;
+                    });
+                    
+                    document.getElementById('bumpCount').textContent = bumps.length;
+                }
+            } catch (error) {
+                console.error('Error loading bumps:', error);
+            }
+        }
+        
+        function addBumpMarker(bump) {
+            const el = document.createElement('div');
+            el.className = 'bump-marker';
+            el.style.cssText = `
+                width: 20px;
+                height: 20px;
+                background: ${severityColors[bump.severity]};
+                border: 2px solid #fff;
+                border-radius: 50%;
+                cursor: pointer;
+                box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            `;
+            
+            const popup = new mapboxgl.Popup({ offset: 25 }).setHTML(`
+                <div class="popup-content">
+                    <strong>${bump.severity.toUpperCase()}</strong> (#${bump.id})<br>
+                    ${bump.speed_kmh ? `Speed: ${bump.speed_kmh.toFixed(1)} km/h<br>` : ''}
+                    ${bump.peak_accel_delta ? `Accel: ${bump.peak_accel_delta.toFixed(2)} m/s²<br>` : ''}
+                    Source: ${bump.source}
+                </div>
+            `);
+            
+            const marker = new mapboxgl.Marker(el)
+                .setLngLat([bump.lng, bump.lat])
+                .setPopup(popup)
+                .addTo(map);
+            
+            bumpMarkers.push(marker);
+        }
+        
+        function trackLocation() {
+            if ('geolocation' in navigator) {
+                navigator.geolocation.watchPosition(
+                    (position) => {
+                        const { latitude, longitude } = position.coords;
+                        
+                        document.getElementById('latValue').textContent = latitude.toFixed(4);
+                        document.getElementById('lngValue').textContent = longitude.toFixed(4);
+                        
+                        // Update or create user marker
+                        if (userMarker) {
+                            userMarker.setLngLat([longitude, latitude]);
+                        } else {
+                            const el = document.createElement('div');
+                            el.style.cssText = `
+                                width: 16px;
+                                height: 16px;
+                                background: #4a9eff;
+                                border: 3px solid #fff;
+                                border-radius: 50%;
+                                box-shadow: 0 0 20px rgba(74, 158, 255, 0.5);
+                            `;
+                            
+                            userMarker = new mapboxgl.Marker(el)
+                                .setLngLat([longitude, latitude])
+                                .addTo(map);
+                            
+                            // Center on user first time
+                            map.flyTo({ center: [longitude, latitude], zoom: 16 });
+                        }
+                    },
+                    (error) => console.warn('Geolocation error:', error),
+                    { enableHighAccuracy: true }
+                );
+            }
+        }
+        
+        function toggle3D() {
+            is3D = !is3D;
+            const btn = document.getElementById('btn3d');
+            
+            if (is3D) {
+                map.setPitch(60);
+                btn.classList.add('active');
+            } else {
+                map.setPitch(0);
+                btn.classList.remove('active');
+            }
+        }
+        
+        function centerOnUser() {
+            if (userMarker) {
+                map.flyTo({
+                    center: userMarker.getLngLat(),
+                    zoom: 16,
+                    pitch: 60
+                });
+            } else {
+                alert('Location not available yet');
+            }
+        }
+        
+        function togglePitch() {
+            const pitches = [0, 30, 60];
+            const currentPitch = map.getPitch();
+            const nextIndex = (pitches.indexOf(currentPitch) + 1) % pitches.length;
+            map.setPitch(pitches[nextIndex]);
+        }
+        
+        // Check for saved token
+        const savedToken = localStorage.getItem('mapbox_token');
+        if (savedToken) {
+            document.getElementById('mapboxToken').value = savedToken;
+        }
+    </script>
+</body>
+</html>
