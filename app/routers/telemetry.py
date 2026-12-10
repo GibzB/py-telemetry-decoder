@@ -3,11 +3,12 @@
 Endpoints:
 - POST /api/v1/telemetry/batch: Receive sensor batch, detect bumps, store events
 - GET /api/v1/bumps: Query stored bump events
+- PATCH /api/v1/bumps/{bump_id}/validate: Validate a bump detection
 """
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from app.db import get_db_connection
 from app.models import BumpEvent, TelemetryBatchRequest, TelemetryBatchResponse
@@ -18,6 +19,12 @@ router = APIRouter(tags=["telemetry"])
 
 class BumpListResponse(BumpEvent):
     """Response model for bump list items."""
+
+
+class BumpValidationRequest:
+    """Request model for validating a bump."""
+
+    pass
 
 
 @router.post("/telemetry/batch", response_model=TelemetryBatchResponse)
@@ -143,7 +150,8 @@ async def get_bumps(
         if severity:
             cursor = await db.execute(
                 """
-                SELECT id, lat, lng, speed_kmh, peak_accel_delta, severity, source, created_at
+                SELECT id, lat, lng, speed_kmh, peak_accel_delta, gyro_magnitude,
+                       severity, bump_type, source, created_at
                 FROM bump_events
                 WHERE severity = ?
                 ORDER BY created_at DESC
@@ -154,7 +162,8 @@ async def get_bumps(
         else:
             cursor = await db.execute(
                 """
-                SELECT id, lat, lng, speed_kmh, peak_accel_delta, severity, source, created_at
+                SELECT id, lat, lng, speed_kmh, peak_accel_delta, gyro_magnitude,
+                       severity, bump_type, source, created_at
                 FROM bump_events
                 ORDER BY created_at DESC
                 LIMIT ?
@@ -171,11 +180,82 @@ async def get_bumps(
                 lng=row[2],
                 speed_kmh=row[3],
                 peak_accel_delta=row[4],
-                severity=row[5],
-                source=row[6],
-                created_at=row[7],
+                gyro_magnitude=row[5],
+                severity=row[6],
+                bump_type=row[7],
+                source=row[8],
+                created_at=row[9],
             )
             for row in rows
         ]
 
     return events
+
+
+@router.patch("/bumps/{bump_id}/validate", response_model=BumpEvent)
+async def validate_bump(
+    bump_id: int,
+    is_real: bool = Query(..., description="Whether this is a real bump"),
+    bump_type: str | None = Query(
+        default=None,
+        description="Type of road feature",
+        pattern="^(rubber_bump|pothole|speed_bump|road_crack|other|false_positive)$",
+    ),
+) -> BumpEvent:
+    """Validate a bump detection.
+
+    Args:
+        bump_id: ID of the bump to validate
+        is_real: Whether this is a real bump or false positive
+        bump_type: Type of road feature (optional)
+
+    Returns:
+        Updated BumpEvent
+    """
+    async with get_db_connection() as db:
+        # Check if bump exists
+        cursor = await db.execute("SELECT id FROM bump_events WHERE id = ?", (bump_id,))
+        if not await cursor.fetchone():
+            raise HTTPException(status_code=404, detail="Bump not found")
+
+        # Update validation
+        validated = 1 if is_real else 0
+        validated_type = (
+            bump_type if bump_type else ("false_positive" if not is_real else None)
+        )
+
+        await db.execute(
+            """
+            UPDATE bump_events
+            SET validated = ?, validated_type = ?,
+                bump_type = COALESCE(?, bump_type)
+            WHERE id = ?
+            """,
+            (validated, validated_type, bump_type, bump_id),
+        )
+        await db.commit()
+
+        # Fetch updated row
+        cursor = await db.execute(
+            """
+            SELECT id, lat, lng, speed_kmh, peak_accel_delta, gyro_magnitude,
+                   severity, bump_type, source, created_at
+            FROM bump_events
+            WHERE id = ?
+            """,
+            (bump_id,),
+        )
+        row = await cursor.fetchone()
+
+        return BumpEvent(
+            id=row[0],
+            lat=row[1],
+            lng=row[2],
+            speed_kmh=row[3],
+            peak_accel_delta=row[4],
+            gyro_magnitude=row[5],
+            severity=row[6],
+            bump_type=row[7],
+            source=row[8],
+            created_at=row[9],
+        )

@@ -35,6 +35,23 @@
             minor: '#f1c40f',
             moderate: '#e67e22',
             severe: '#e74c3c'
+        },
+        BUMP_TYPE_STYLES: {
+            'speed_bump': {
+                color: '#000000',
+                fillColor: '#ffffff',
+                pattern: 'striped',
+                weight: 3
+            },
+            'rubber_bump': {
+                color: '#f1c40f',
+                fillColor: '#f1c40f',
+                weight: 2
+            },
+            'pothole': {
+                emoji: '🕳️',
+                color: '#795548'
+            }
         }
     };
     
@@ -236,28 +253,72 @@
     // Add Bump Marker to Map
     // ============================================
     function addBumpMarker(bump) {
-        const color = CONFIG.SEVERITY_COLORS[bump.severity] || CONFIG.SEVERITY_COLORS.minor;
+        let marker;
+        const bumpType = bump.bump_type;
+        const style = CONFIG.BUMP_TYPE_STYLES[bumpType];
         
-        // Create circle marker
-        const marker = L.circleMarker([bump.lat, bump.lng], {
-            radius: 8,
-            fillColor: color,
-            color: 'rgba(255, 255, 255, 0.8)',
-            weight: 2,
-            opacity: 1,
-            fillOpacity: 0.8
-        });
+        // Handle pothole with emoji marker
+        if (bumpType === 'pothole' && style) {
+            const potholeIcon = L.divIcon({
+                html: `<div class="pothole-marker">${style.emoji}</div>`,
+                className: 'pothole-icon',
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
+            });
+            marker = L.marker([bump.lat, bump.lng], { icon: potholeIcon });
+        }
+        // Handle speed bump with striped pattern
+        else if (bumpType === 'speed_bump' && style) {
+            marker = L.circleMarker([bump.lat, bump.lng], {
+                radius: 10,
+                fillColor: style.fillColor,
+                color: style.color,
+                weight: style.weight,
+                opacity: 1,
+                fillOpacity: 0.9,
+                dashArray: '4, 2'  // Creates striped effect
+            });
+        }
+        // Handle rubber bump (yellow)
+        else if (bumpType === 'rubber_bump' && style) {
+            marker = L.circleMarker([bump.lat, bump.lng], {
+                radius: 8,
+                fillColor: style.fillColor,
+                color: style.color,
+                weight: style.weight,
+                opacity: 1,
+                fillOpacity: 0.8
+            });
+        }
+        // Default: use severity color
+        else {
+            const color = CONFIG.SEVERITY_COLORS[bump.severity] || CONFIG.SEVERITY_COLORS.minor;
+            marker = L.circleMarker([bump.lat, bump.lng], {
+                radius: 8,
+                fillColor: color,
+                color: 'rgba(255, 255, 255, 0.8)',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.8
+            });
+        }
         
         // Format date
         const date = bump.created_at ? bump.created_at.split('T')[0] : '';
         const time = bump.created_at ? bump.created_at.split('T')[1]?.substring(0, 8) : '';
+        
+        // Determine header color based on type or severity
+        let headerColor = CONFIG.SEVERITY_COLORS[bump.severity] || CONFIG.SEVERITY_COLORS.minor;
+        if (bumpType === 'rubber_bump') headerColor = '#f1c40f';
+        else if (bumpType === 'speed_bump') headerColor = '#000000';
+        else if (bumpType === 'pothole') headerColor = '#795548';
         
         // Add popup with details and validation buttons
         const popupId = `popup-${bump.id}`;
         const popupContent = `
             <div class="bump-popup" id="${popupId}">
                 <div class="popup-header">
-                    <strong style="color: ${color}">${bump.severity.toUpperCase()}</strong>
+                    <strong style="color: ${headerColor}">${bump.severity.toUpperCase()}</strong>
                     <span class="popup-id">#${bump.id}</span>
                 </div>
                 <div class="popup-details">
@@ -328,6 +389,36 @@
     };
     
     // ============================================
+    // Update Marker Style by Type
+    // ============================================
+    function updateMarkerStyle(marker, bumpType) {
+        if (!marker) return;
+        
+        const style = CONFIG.BUMP_TYPE_STYLES[bumpType];
+        if (!style) return;
+        
+        if (bumpType === 'rubber_bump') {
+            marker.setStyle({
+                fillColor: style.fillColor,
+                color: style.color,
+                weight: style.weight,
+                fillOpacity: 0.8,
+                dashArray: null
+            });
+        } else if (bumpType === 'speed_bump') {
+            marker.setStyle({
+                fillColor: style.fillColor,
+                color: style.color,
+                weight: style.weight,
+                fillOpacity: 0.9,
+                dashArray: '4, 2'
+            });
+        }
+        // For pothole, we'd need to replace the marker entirely with an icon
+        // That's more complex, so we skip it for runtime updates
+    }
+    
+    // ============================================
     // Set Bump Type
     // ============================================
     window.setBumpType = async function(bumpId, bumpType) {
@@ -341,16 +432,44 @@
         };
         
         if (statusEl) {
-            statusEl.innerHTML = `<span class="status-typed">Type set: ${typeLabels[bumpType] || bumpType}</span>`;
+            statusEl.innerHTML = '<span class="status-loading">Saving...</span>';
         }
         
-        // Disable type buttons
-        const popupEl = document.getElementById(`popup-${bumpId}`);
-        if (popupEl) {
-            popupEl.querySelectorAll('.type-btn').forEach(btn => btn.disabled = true);
+        try {
+            const response = await fetch(`${CONFIG.API_BASE}/bumps/${bumpId}/validate?is_real=true&bump_type=${bumpType}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' }
+            });
+            
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            
+            if (statusEl) {
+                statusEl.innerHTML = `<span class="status-typed">Type set: ${typeLabels[bumpType] || bumpType}</span>`;
+            }
+            
+            // Update marker style
+            const marker = state.markers.find((m, i) => {
+                const popup = m.getPopup();
+                return popup && popup.getContent().includes(`popup-${bumpId}`);
+            });
+            
+            updateMarkerStyle(marker, bumpType);
+            
+            // Disable type buttons
+            const popupEl = document.getElementById(`popup-${bumpId}`);
+            if (popupEl) {
+                popupEl.querySelectorAll('.type-btn').forEach(btn => btn.disabled = true);
+            }
+            
+            console.log(`Bump ${bumpId} type set to ${bumpType}`);
+        } catch (error) {
+            console.error('Type update failed:', error);
+            if (statusEl) {
+                statusEl.innerHTML = '<span class="status-error">Failed to save</span>';
+            }
         }
-        
-        console.log(`Bump ${bumpId} type set to ${bumpType}`);
     };
     
     // ============================================
