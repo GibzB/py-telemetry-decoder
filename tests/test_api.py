@@ -194,9 +194,9 @@ class TestTelemetryBatchEndpoint:
 
         assert response.status_code == 200
         data = response.json()
-        assert data["bumps_detected"] == 2, (
-            f"Expected 2 bumps, got {data['bumps_detected']}"
-        )
+        assert (
+            data["bumps_detected"] == 2
+        ), f"Expected 2 bumps, got {data['bumps_detected']}"
 
     async def test_invalid_batch_returns_422(self, client: AsyncClient):
         """Invalid batch payload should return 422 validation error."""

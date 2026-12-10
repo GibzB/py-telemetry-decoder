@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -89,9 +88,9 @@ class BumpEvent(BaseModel):
     severity: Literal["minor", "moderate", "severe"] = Field(
         ..., description="Severity classification"
     )
-    bump_type: Literal["rubber_bump", "pothole", "speed_bump", "road_crack", "other", "unknown"] = Field(
-        default="unknown", description="Type of road feature"
-    )
+    bump_type: Literal[
+        "rubber_bump", "pothole", "speed_bump", "road_crack", "other", "unknown"
+    ] = Field(default="unknown", description="Type of road feature")
     source: Literal["auto_sensor", "manual"] = Field(
         ..., description="Detection source"
     )
@@ -130,9 +129,9 @@ class ManualReportRequest(BaseModel):
     severity: Literal["minor", "moderate", "severe"] = Field(
         ..., description="Severity classification"
     )
-    bump_type: Literal["rubber_bump", "pothole", "speed_bump", "road_crack", "other"] = Field(
-        default="other", description="Type of road feature"
-    )
+    bump_type: Literal[
+        "rubber_bump", "pothole", "speed_bump", "road_crack", "other"
+    ] = Field(default="other", description="Type of road feature")
     notes: str | None = Field(
         default=None, description="Optional notes about the issue"
     )
@@ -153,8 +152,7 @@ class BumpValidation(BaseModel):
 
     bump_id: int = Field(..., description="ID of the bump to validate")
     is_real: bool = Field(..., description="Was this a real bump/road feature?")
-    actual_type: Literal["rubber_bump", "pothole", "speed_bump", "road_crack", "other", "false_positive"] = Field(
-        ..., description="Actual type of the road feature"
-    )
+    actual_type: Literal[
+        "rubber_bump", "pothole", "speed_bump", "road_crack", "other", "false_positive"
+    ] = Field(..., description="Actual type of the road feature")
     notes: str | None = Field(default=None, description="Optional notes")
-

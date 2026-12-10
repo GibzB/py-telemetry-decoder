@@ -71,9 +71,9 @@ class TestNormalDrivingData:
 
         events = detect_bumps(samples, session_id="test-session-2")
 
-        assert events == [], (
-            f"Expected no bumps for slight vibrations, got {len(events)} events"
-        )
+        assert (
+            events == []
+        ), f"Expected no bumps for slight vibrations, got {len(events)} events"
 
     def test_empty_samples_returns_empty_list(self):
         """Empty input should return empty list."""
@@ -99,9 +99,9 @@ class TestStationaryPhoneShake:
 
         events = detect_bumps(samples, session_id="test-session-4")
 
-        assert events == [], (
-            f"Expected no bumps for stationary phone, got {len(events)} events"
-        )
+        assert (
+            events == []
+        ), f"Expected no bumps for stationary phone, got {len(events)} events"
 
     def test_high_accel_below_speed_threshold(self):
         """High accel_delta with speed just below 5 km/h should be filtered."""
@@ -117,9 +117,9 @@ class TestStationaryPhoneShake:
 
         events = detect_bumps(samples, session_id="test-session-5")
 
-        assert events == [], (
-            f"Expected no bumps below speed threshold, got {len(events)} events"
-        )
+        assert (
+            events == []
+        ), f"Expected no bumps below speed threshold, got {len(events)} events"
 
     def test_high_accel_at_exact_speed_threshold(self):
         """High accel_delta at exactly 5 km/h should be filtered (>= threshold passes)."""
@@ -136,9 +136,9 @@ class TestStationaryPhoneShake:
         events = detect_bumps(samples, session_id="test-session-6")
 
         # At threshold (>= 5 km/h), should detect bumps
-        assert len(events) >= 1, (
-            f"Expected bumps at speed threshold, got {len(events)} events"
-        )
+        assert (
+            len(events) >= 1
+        ), f"Expected bumps at speed threshold, got {len(events)} events"
 
 
 class TestPotholeSpikes:
@@ -159,9 +159,9 @@ class TestPotholeSpikes:
 
         assert len(events) >= 1, "Expected at least one bump event"
         for event in events:
-            assert event.severity == "minor", (
-                f"Expected minor severity, got {event.severity}"
-            )
+            assert (
+                event.severity == "minor"
+            ), f"Expected minor severity, got {event.severity}"
             assert event.peak_accel_delta >= 3.0
             assert event.peak_accel_delta < 5.5
 
@@ -180,9 +180,9 @@ class TestPotholeSpikes:
 
         assert len(events) >= 1, "Expected at least one bump event"
         for event in events:
-            assert event.severity == "moderate", (
-                f"Expected moderate severity, got {event.severity}"
-            )
+            assert (
+                event.severity == "moderate"
+            ), f"Expected moderate severity, got {event.severity}"
             assert event.peak_accel_delta >= 5.5
             assert event.peak_accel_delta < 9.0
 
@@ -201,9 +201,9 @@ class TestPotholeSpikes:
 
         assert len(events) >= 1, "Expected at least one bump event"
         for event in events:
-            assert event.severity == "severe", (
-                f"Expected severe severity, got {event.severity}"
-            )
+            assert (
+                event.severity == "severe"
+            ), f"Expected severe severity, got {event.severity}"
             assert event.peak_accel_delta >= 9.0
 
     def test_mixed_severity_samples(self):
