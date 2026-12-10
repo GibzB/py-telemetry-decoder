@@ -26,16 +26,40 @@ CREATE TABLE IF NOT EXISTS bump_events (
     peak_accel_delta REAL,
     gyro_magnitude REAL,
     severity TEXT NOT NULL CHECK (severity IN ('minor', 'moderate', 'severe')),
+    bump_type TEXT NOT NULL DEFAULT 'unknown' CHECK (bump_type IN ('rubber_bump', 'pothole', 'speed_bump', 'road_crack', 'other', 'unknown')),
     source TEXT NOT NULL CHECK (source IN ('auto_sensor', 'manual')),
     road_name TEXT,
     authority TEXT,
     notes TEXT,
+    validated INTEGER DEFAULT 0,
+    validated_type TEXT,
     created_at TEXT NOT NULL,
+    FOREIGN KEY (session_id) REFERENCES sensor_sessions(id)
+);
+
+CREATE TABLE IF NOT EXISTS raw_samples (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    timestamp_ms INTEGER NOT NULL,
+    lat REAL NOT NULL,
+    lng REAL NOT NULL,
+    speed_mps REAL,
+    accel_x REAL,
+    accel_y REAL,
+    accel_z REAL,
+    gyro_alpha REAL,
+    gyro_beta REAL,
+    gyro_gamma REAL,
+    accel_mag REAL,
+    accel_delta REAL,
     FOREIGN KEY (session_id) REFERENCES sensor_sessions(id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_bump_events_created_at ON bump_events(created_at);
 CREATE INDEX IF NOT EXISTS idx_bump_events_severity ON bump_events(severity);
+CREATE INDEX IF NOT EXISTS idx_bump_events_bump_type ON bump_events(bump_type);
+CREATE INDEX IF NOT EXISTS idx_raw_samples_session ON raw_samples(session_id);
+CREATE INDEX IF NOT EXISTS idx_raw_samples_timestamp ON raw_samples(timestamp_ms);
 """
 
 

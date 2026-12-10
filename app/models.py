@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -66,7 +67,9 @@ class BumpEvent(BaseModel):
         lng: Longitude of the bump location
         speed_kmh: Vehicle speed at time of detection (km/h), None for manual reports
         peak_accel_delta: Peak acceleration deviation from gravity (m/s²), None for manual reports
+        gyro_magnitude: Peak gyroscope magnitude during bump (deg/s), None for manual reports
         severity: Classification level (minor, moderate, severe)
+        bump_type: Type of road feature (rubber_bump, pothole, speed_bump, other, unknown)
         source: Detection source (auto_sensor or manual)
         created_at: ISO 8601 timestamp of when the event was recorded
     """
@@ -80,8 +83,14 @@ class BumpEvent(BaseModel):
     peak_accel_delta: float | None = Field(
         default=None, description="Peak acceleration delta (m/s²)"
     )
+    gyro_magnitude: float | None = Field(
+        default=None, description="Peak gyroscope magnitude (deg/s)"
+    )
     severity: Literal["minor", "moderate", "severe"] = Field(
         ..., description="Severity classification"
+    )
+    bump_type: Literal["rubber_bump", "pothole", "speed_bump", "road_crack", "other", "unknown"] = Field(
+        default="unknown", description="Type of road feature"
     )
     source: Literal["auto_sensor", "manual"] = Field(
         ..., description="Detection source"
@@ -112,6 +121,7 @@ class ManualReportRequest(BaseModel):
         lat: Latitude of the reported issue
         lng: Longitude of the reported issue
         severity: User-selected severity level
+        bump_type: Type of road feature being reported
         notes: Optional free-text notes about the issue
     """
 
@@ -120,6 +130,31 @@ class ManualReportRequest(BaseModel):
     severity: Literal["minor", "moderate", "severe"] = Field(
         ..., description="Severity classification"
     )
+    bump_type: Literal["rubber_bump", "pothole", "speed_bump", "road_crack", "other"] = Field(
+        default="other", description="Type of road feature"
+    )
     notes: str | None = Field(
         default=None, description="Optional notes about the issue"
     )
+
+
+class BumpListResponse(BaseModel):
+    """Response for GET /api/v1/bumps with bump type classification."""
+
+    bumps: list[BumpEvent] = Field(default_factory=list)
+    total: int = Field(..., description="Total number of bumps")
+
+
+class BumpValidation(BaseModel):
+    """Validation feedback for a detected bump.
+
+    Used to mark if a bump detection was correct and what type it actually was.
+    """
+
+    bump_id: int = Field(..., description="ID of the bump to validate")
+    is_real: bool = Field(..., description="Was this a real bump/road feature?")
+    actual_type: Literal["rubber_bump", "pothole", "speed_bump", "road_crack", "other", "false_positive"] = Field(
+        ..., description="Actual type of the road feature"
+    )
+    notes: str | None = Field(default=None, description="Optional notes")
+

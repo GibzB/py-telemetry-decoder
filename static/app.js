@@ -248,19 +248,110 @@
             fillOpacity: 0.8
         });
         
-        // Add popup with details
+        // Format date
+        const date = bump.created_at ? bump.created_at.split('T')[0] : '';
+        const time = bump.created_at ? bump.created_at.split('T')[1]?.substring(0, 8) : '';
+        
+        // Add popup with details and validation buttons
+        const popupId = `popup-${bump.id}`;
         const popupContent = `
-            <div class="bump-popup">
-                <strong>${bump.severity.toUpperCase()}</strong><br>
-                Speed: ${bump.speed_kmh ? bump.speed_kmh.toFixed(1) : 'N/A'} km/h<br>
-                ${bump.notes ? `Notes: ${bump.notes}` : ''}
+            <div class="bump-popup" id="${popupId}">
+                <div class="popup-header">
+                    <strong style="color: ${color}">${bump.severity.toUpperCase()}</strong>
+                    <span class="popup-id">#${bump.id}</span>
+                </div>
+                <div class="popup-details">
+                    <div>📅 ${date} ${time}</div>
+                    <div>⚡ ${bump.speed_kmh ? bump.speed_kmh.toFixed(1) : 'N/A'} km/h</div>
+                    <div>📊 ${bump.peak_accel_delta ? bump.peak_accel_delta.toFixed(2) : 'N/A'} m/s²</div>
+                    <div>📍 ${bump.lat.toFixed(4)}, ${bump.lng.toFixed(4)}</div>
+                    <div class="popup-source">Source: ${bump.source}</div>
+                </div>
+                <div class="popup-validation">
+                    <div class="validation-row">
+                        <span>Was this real?</span>
+                        <div class="validation-btns">
+                            <button class="val-btn val-yes" onclick="validateBump(${bump.id}, true)" title="Yes, real bump">👍</button>
+                            <button class="val-btn val-no" onclick="validateBump(${bump.id}, false)" title="No, false positive">👎</button>
+                        </div>
+                    </div>
+                    <div class="type-row">
+                        <span>Type:</span>
+                        <div class="type-btns">
+                            <button class="type-btn" onclick="setBumpType(${bump.id}, 'rubber_bump')" title="Rubber Bump">🛑 Rubber</button>
+                            <button class="type-btn" onclick="setBumpType(${bump.id}, 'pothole')" title="Pothole">🕳️ Pothole</button>
+                            <button class="type-btn" onclick="setBumpType(${bump.id}, 'speed_bump')" title="Speed Bump">⚠️ Speed</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="popup-status" id="status-${bump.id}"></div>
             </div>
         `;
-        marker.bindPopup(popupContent);
+        marker.bindPopup(popupContent, { maxWidth: 280 });
         
         marker.addTo(state.map);
         state.markers.push(marker);
     }
+    
+    // ============================================
+    // Validate Bump (thumbs up/down)
+    // ============================================
+    window.validateBump = async function(bumpId, isReal) {
+        const statusEl = document.getElementById(`status-${bumpId}`);
+        if (statusEl) {
+            statusEl.innerHTML = isReal 
+                ? '<span class="status-confirmed">✓ Confirmed as real</span>'
+                : '<span class="status-rejected">✗ Marked as false positive</span>';
+        }
+        
+        // Update marker style
+        const marker = state.markers.find((m, i) => {
+            const popup = m.getPopup();
+            return popup && popup.getContent().includes(`popup-${bumpId}`);
+        });
+        
+        if (marker) {
+            if (isReal) {
+                marker.setStyle({ color: '#2ecc71', weight: 3 });
+            } else {
+                marker.setStyle({ color: '#e74c3c', weight: 3, fillOpacity: 0.4 });
+            }
+        }
+        
+        // Disable validation buttons
+        const popupEl = document.getElementById(`popup-${bumpId}`);
+        if (popupEl) {
+            popupEl.querySelectorAll('.val-btn').forEach(btn => btn.disabled = true);
+        }
+        
+        console.log(`Bump ${bumpId} validated as ${isReal ? 'real' : 'false positive'}`);
+    };
+    
+    // ============================================
+    // Set Bump Type
+    // ============================================
+    window.setBumpType = async function(bumpId, bumpType) {
+        const statusEl = document.getElementById(`status-${bumpId}`);
+        const typeLabels = {
+            'rubber_bump': '🛑 Rubber Bump',
+            'pothole': '🕳️ Pothole',
+            'speed_bump': '⚠️ Speed Bump',
+            'road_crack': ' cracks',
+            'other': '📍 Other'
+        };
+        
+        if (statusEl) {
+            statusEl.innerHTML = `<span class="status-typed">Type set: ${typeLabels[bumpType] || bumpType}</span>`;
+        }
+        
+        // Disable type buttons
+        const popupEl = document.getElementById(`popup-${bumpId}`);
+        if (popupEl) {
+            popupEl.querySelectorAll('.type-btn').forEach(btn => btn.disabled = true);
+        }
+        
+        console.log(`Bump ${bumpId} type set to ${bumpType}`);
+    };
     
     // ============================================
     // Event Listeners
