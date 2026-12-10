@@ -6,7 +6,7 @@
  * - Geolocation tracking
  * - Sensor batching and transmission
  * - Screen Wake Lock
- * - Leaflet map integration
+ * - Leaflet map integration with live tracking
  * - Manual report submission
  * 
  * HTTPS Requirement:
@@ -102,6 +102,7 @@
         initMap();
         setupEventListeners();
         await loadExistingBumps();
+        startLiveUpdates(); // Start polling for new bumps
         
         // Check if motion sensors require permission (iOS 13+)
         if (typeof DeviceMotionEvent.requestPermission === 'function') {
@@ -168,6 +169,66 @@
             console.log(`Loaded ${bumps.length} existing bumps`);
         } catch (error) {
             console.error('Error loading bumps:', error);
+        }
+    }
+    
+    // ============================================
+    // Live Updates - Poll for new bumps
+    // ============================================
+    let lastBumpId = 0;
+    let liveUpdateInterval = null;
+    
+    async function startLiveUpdates() {
+        // Get the latest bump ID
+        try {
+            const response = await fetch(`${CONFIG.API_BASE}/bumps?limit=1`);
+            const bumps = await response.json();
+            if (bumps.length > 0) {
+                lastBumpId = bumps[0].id;
+            }
+        } catch (error) {
+            console.warn('Could not get latest bump ID:', error);
+        }
+        
+        // Poll every 3 seconds for new bumps
+        liveUpdateInterval = setInterval(async () => {
+            try {
+                const response = await fetch(`${CONFIG.API_BASE}/bumps?limit=50`);
+                const bumps = await response.json();
+                
+                // Find new bumps
+                const newBumps = bumps.filter(b => b.id > lastBumpId);
+                
+                if (newBumps.length > 0) {
+                    console.log(`Found ${newBumps.length} new bumps`);
+                    
+                    newBumps.forEach(bump => {
+                        addBumpMarker(bump);
+                        if (bump.id > lastBumpId) {
+                            lastBumpId = bump.id;
+                        }
+                    });
+                    
+                    // Update bump count if tracking
+                    if (state.isTracking) {
+                        const autoNew = newBumps.filter(b => b.source === 'auto_sensor').length;
+                        state.bumpCount += autoNew;
+                        elements.bumpCount.textContent = state.bumpCount;
+                    }
+                }
+            } catch (error) {
+                console.warn('Live update error:', error);
+            }
+        }, 3000);
+        
+        console.log('Live updates started');
+    }
+    
+    function stopLiveUpdates() {
+        if (liveUpdateInterval) {
+            clearInterval(liveUpdateInterval);
+            liveUpdateInterval = null;
+            console.log('Live updates stopped');
         }
     }
     

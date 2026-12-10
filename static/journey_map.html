@@ -252,20 +252,60 @@
                                        validations[bump.id] === false ? 'validated-no' : '';
                 
                 return `
-                    <div class="validation-item ${validatedClass}" id="item-${bump.id}">
+                    <div class="validation-item ${validatedClass}" id="item-${bump.id}" onclick="highlightBump(${bump.id})">
                         <span>
                             ${sevIcon} #${bump.id} | ${time} | ${bump.speed_kmh?.toFixed(0) || '?'} km/h | 
                             ${bump.peak_accel_delta?.toFixed(2) || '?'} m/s²
                         </span>
                         <div class="btn-group">
-                            <button class="btn btn-yes" onclick="validate(${bump.id}, true)" 
+                            <button class="btn btn-yes" onclick="event.stopPropagation(); validate(${bump.id}, true)" 
                                     ${validations[bump.id] === true ? 'disabled' : ''}>👍 Yes</button>
-                            <button class="btn btn-no" onclick="validate(${bump.id}, false)"
+                            <button class="btn btn-no" onclick="event.stopPropagation(); validate(${bump.id}, false)"
                                     ${validations[bump.id] === false ? 'disabled' : ''}>👎 No</button>
                         </div>
                     </div>
                 `;
             }).join('');
+        }
+        
+        let highlightedMarker = null;
+        let originalStyle = null;
+        
+        function highlightBump(bumpId) {
+            // Reset previous highlight
+            if (highlightedMarker && originalStyle) {
+                highlightedMarker.setStyle(originalStyle);
+            }
+            
+            const marker = markers[bumpId];
+            if (!marker) return;
+            
+            // Save original style
+            originalStyle = {
+                radius: marker.options.radius,
+                weight: marker.options.weight,
+                opacity: marker.options.opacity
+            };
+            
+            // Highlight the marker
+            marker.setStyle({
+                radius: 15,
+                weight: 5,
+                opacity: 1
+            });
+            
+            highlightedMarker = marker;
+            
+            // Center map on marker and open popup
+            const latlng = marker.getLatLng();
+            map.setView(latlng, 16, { animate: true });
+            marker.openPopup();
+            
+            // Scroll item into view
+            const item = document.getElementById(`item-${bumpId}`);
+            if (item) {
+                item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
         }
         
         function validate(bumpId, isReal) {
