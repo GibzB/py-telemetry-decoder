@@ -26,13 +26,10 @@ CREATE TABLE IF NOT EXISTS bump_events (
     peak_accel_delta REAL,
     gyro_magnitude REAL,
     severity TEXT NOT NULL CHECK (severity IN ('minor', 'moderate', 'severe')),
-    bump_type TEXT NOT NULL DEFAULT 'unknown' CHECK (bump_type IN ('rubber_bump', 'pothole', 'speed_bump', 'road_crack', 'other', 'unknown')),
     source TEXT NOT NULL CHECK (source IN ('auto_sensor', 'manual')),
     road_name TEXT,
     authority TEXT,
     notes TEXT,
-    validated INTEGER DEFAULT 0,
-    validated_type TEXT,
     created_at TEXT NOT NULL,
     FOREIGN KEY (session_id) REFERENCES sensor_sessions(id)
 );
@@ -57,16 +54,26 @@ CREATE TABLE IF NOT EXISTS raw_samples (
 
 CREATE INDEX IF NOT EXISTS idx_bump_events_created_at ON bump_events(created_at);
 CREATE INDEX IF NOT EXISTS idx_bump_events_severity ON bump_events(severity);
-CREATE INDEX IF NOT EXISTS idx_bump_events_bump_type ON bump_events(bump_type);
 CREATE INDEX IF NOT EXISTS idx_raw_samples_session ON raw_samples(session_id);
 CREATE INDEX IF NOT EXISTS idx_raw_samples_timestamp ON raw_samples(timestamp_ms);
 """
 
+# Migration scripts to add new columns
+MIGRATIONS = [
+    (
+        "bump_type",
+        "ALTER TABLE bump_events ADD COLUMN bump_type TEXT NOT NULL DEFAULT 'unknown' CHECK (bump_type IN ('rubber_bump', 'pothole', 'speed_bump', 'road_crack', 'other', 'unknown'))",
+    ),
+    ("validated", "ALTER TABLE bump_events ADD COLUMN validated INTEGER DEFAULT 0"),
+    ("validated_type", "ALTER TABLE bump_events ADD COLUMN validated_type TEXT"),
+]
+
 
 async def init_db(db_path: str | None = None) -> None:
-    """Initialize the database schema.
+    """Initialize the database schema and run migrations.
 
     Creates all required tables and indexes if they don't exist.
+    Runs migrations to add new columns to existing tables.
 
     Args:
         db_path: Optional database path override (uses settings default if not provided)
@@ -75,8 +82,22 @@ async def init_db(db_path: str | None = None) -> None:
         db_path = get_settings().database_path
 
     async with aiosqlite.connect(db_path) as db:
+        # Create base schema
         await db.executescript(SCHEMA_SQL)
         await db.commit()
+
+        # Run migrations (add columns if they don't exist)
+        for column_name, migration_sql in MIGRATIONS:
+            try:
+                await db.execute(migration_sql)
+                await db.commit()
+                print(f"Migration applied: added {column_name} column")
+            except aiosqlite.OperationalError as e:
+                if "duplicate column name" in str(e).lower():
+                    # Column already exists, skip
+                    pass
+                else:
+                    print(f"Migration warning for {column_name}: {e}")
 
 
 @asynccontextmanager
